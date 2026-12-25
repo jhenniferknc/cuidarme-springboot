@@ -44,6 +44,10 @@ Para testar pelo celular na mesma rede Wi-Fi, use o IP do computador no lugar de
 | `PORT` | não | Porta do servidor (padrão: `8082`) |
 | `MOSTRAR_SQL` | não | Mostra o SQL no console (padrão: `true`; no Docker: `false`) |
 | `CORS_ORIGENS` | não | Origens web permitidas, separadas por vírgula |
+| `JWT_SEGREDO` | sim, no deploy | Segredo que assina os tokens de login, com pelo menos 32 caracteres. Sem ele, o servidor usa um segredo temporário e todos precisam entrar de novo quando ele reinicia |
+| `JWT_VALIDADE_HORAS` | não | Por quantas horas o token vale (padrão: `168`, 7 dias) |
+
+Para gerar um segredo: `openssl rand -base64 48`.
 
 ## Testes
 
@@ -52,6 +56,20 @@ Para testar pelo celular na mesma rede Wi-Fi, use o IP do computador no lugar de
 ```
 
 Os testes de controller e de service usam mocks. Só o `TodoApplicationTests` conecta no banco, por isso o `.env` precisa existir.
+
+## Login e token
+
+`POST /psicologos/login` e `POST /psicologos/cadastrar` devolvem, além dos dados do psicólogo, um `token` (JWT) e a data em que ele expira (`expiraEm`). Todas as outras rotas exigem esse token no cabeçalho:
+
+```
+Authorization: Bearer <token>
+```
+
+- Sem token, ou com um token inválido ou vencido, a resposta é **401**.
+- Cada psicólogo só acessa os próprios dados: pedir os pacientes, atendimentos, pagamentos ou prontuários de outro psicólogo devolve **403**.
+- As rotas `/listar` e `/prontuarios/buscar-paginado` trazem só os registros do psicólogo do token.
+
+No Swagger, clique em **Authorize** e cole o token.
 
 ## Principais endpoints
 
@@ -86,7 +104,8 @@ O app mobile grava tudo primeiro no celular e envia para o servidor quando há i
   | Código | Significado | O app deve |
   |---|---|---|
   | 400 | Dados inválidos ou ação não permitida | parar de reenviar e avisar o usuário |
-  | 401 | Login inválido | pedir login de novo |
+  | 401 | Login inválido, ou token ausente, inválido ou vencido | pedir login de novo |
+  | 403 | O registro é de outro psicólogo | parar de reenviar e avisar o usuário |
   | 404 | Registro não encontrado | parar de reenviar e avisar o usuário |
   | 409 | Conflito (ex.: CPF já cadastrado) | parar de reenviar e avisar o usuário |
   | 500 ou sem resposta | Problema no servidor ou na rede | tentar de novo depois |
@@ -103,7 +122,7 @@ O projeto tem um `Dockerfile` em `spring-boot-cuidarme/`.
    - **Root Directory:** `spring-boot-cuidarme`
    - **Runtime / Language:** Docker
    - **Instance type:** Free
-4. Em **Environment**, adicione `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
+4. Em **Environment**, adicione `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` e `JWT_SEGREDO`. Sem `JWT_SEGREDO`, cada vez que o servidor dorme e acorda os usuários precisam entrar de novo.
 5. Clique em **Deploy**. A API fica em `https://<nome-do-servico>.onrender.com/cuidarme/api/`.
 
 No plano gratuito, o servidor "dorme" depois de 15 minutos sem uso, e a primeira requisição depois disso demora cerca de 1 minuto. Antes de uma apresentação, abra o Swagger para acordá-lo.

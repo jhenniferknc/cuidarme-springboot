@@ -8,6 +8,8 @@ import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteSalvarRequestDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoResponseDTO;
+import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoLoginRequestDTO;
+import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoLoginResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoSalvarRequestDTO;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -21,6 +23,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.PathVariable;
 
@@ -28,19 +31,37 @@ import org.springframework.web.bind.annotation.PathVariable;
 public interface PsicologoRestControllerApi {
 
     @Operation(summary = "Adicionar um psicólogo.",
-               description = "Adicionar um novo psicólogo.")
+               description = "Adicionar um novo psicólogo. A resposta já traz o token de acesso, como no login.")
+    @SecurityRequirements
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200",
                     description = "Operação realizada com sucesso.",
                     content = @Content(mediaType = "application/json",
-                    schema = @Schema(implementation = PsicologoResponseDTO.class))),
+                    schema = @Schema(implementation = PsicologoLoginResponseDTO.class))),
             @ApiResponse(responseCode = "500",
                     description = "Erro inesperado.",
                     content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = ProblemDetail.class))),
     })
-    ResponseEntity<PsicologoResponseDTO> adicionar(@RequestBody(description = "Dados do psicólogo a ser adicionado.")
+    ResponseEntity<PsicologoLoginResponseDTO> adicionar(@RequestBody(description = "Dados do psicólogo a ser adicionado.")
                                                    PsicologoSalvarRequestDTO dto) throws SistemaException;
+
+    @Operation(summary = "Entrar como psicólogo.",
+               description = "Confere email e senha e devolve o psicólogo com o token de acesso (JWT). "
+                       + "Envie o token no cabeçalho Authorization: Bearer {token} nas demais chamadas.")
+    @SecurityRequirements
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200",
+                    description = "Login realizado.",
+                    content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = PsicologoLoginResponseDTO.class))),
+            @ApiResponse(responseCode = "401",
+                    description = "Email ou senha inválidos.",
+                    content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = ProblemDetail.class))),
+    })
+    ResponseEntity<PsicologoLoginResponseDTO> login(@RequestBody(description = "Email e senha do psicólogo.")
+                                                    PsicologoLoginRequestDTO dto) throws SistemaException;
 
     @Operation(summary = "Cadastrar paciente de um psicólogo existente.",
                description = "Cadastra paciente de um psicólogo especificado pelo lookupId. O app pode enviar o lookupId do paciente "

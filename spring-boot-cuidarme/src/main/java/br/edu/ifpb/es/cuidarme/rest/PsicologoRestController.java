@@ -20,11 +20,14 @@ import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteSalvarRequestDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoLoginRequestDTO;
+import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoLoginResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoSalvarRequestDTO;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
 import br.edu.ifpb.es.cuidarme.service.PacienteService;
 import br.edu.ifpb.es.cuidarme.service.PagamentoService;
 import br.edu.ifpb.es.cuidarme.service.PsicologoService;
+import br.edu.ifpb.es.cuidarme.service.TokenService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -64,21 +67,26 @@ public class PsicologoRestController implements PsicologoRestControllerApi {
     @Autowired
     private PagamentoMapper pagamentoMapper;
 
+    @Autowired
+    private TokenService tokenService;
+
+    @Autowired
+    private AcessoService acessoService;
+
     @Override
     @PostMapping("/cadastrar")
-    public ResponseEntity<PsicologoResponseDTO> adicionar(@RequestBody @Valid PsicologoSalvarRequestDTO dto) throws SistemaException {
+    public ResponseEntity<PsicologoLoginResponseDTO> adicionar(@RequestBody @Valid PsicologoSalvarRequestDTO dto) throws SistemaException {
         Psicologo objNovo = psicologoMapper.from(dto);
         Psicologo objCriado = psicologoService.criar(objNovo);
-        PsicologoResponseDTO resultado = psicologoMapper.from(objCriado);
 
-        return new ResponseEntity<>(resultado, HttpStatus.OK);
+        return new ResponseEntity<>(comToken(objCriado), HttpStatus.OK);
     }
 
+    @Override
     @PostMapping("/login")
-    public ResponseEntity<PsicologoResponseDTO> login(@RequestBody @Valid PsicologoLoginRequestDTO loginRequestDTO) throws SistemaException {
+    public ResponseEntity<PsicologoLoginResponseDTO> login(@RequestBody @Valid PsicologoLoginRequestDTO loginRequestDTO) throws SistemaException {
         Psicologo psicologo = psicologoService.validarLogin(loginRequestDTO.getEmail(), loginRequestDTO.getSenha());
-        PsicologoResponseDTO resultado = psicologoMapper.from(psicologo);
-        return new ResponseEntity<>(resultado, HttpStatus.OK);
+        return new ResponseEntity<>(comToken(psicologo), HttpStatus.OK);
     }
 
     @Override
@@ -164,7 +172,13 @@ public class PsicologoRestController implements PsicologoRestControllerApi {
         return ResponseEntity.noContent().build();
     }
 
+    private PsicologoLoginResponseDTO comToken(Psicologo psicologo) {
+        TokenService.TokenGerado token = tokenService.gerar(psicologo);
+        return psicologoMapper.comToken(psicologo, token.token(), token.expiraEm());
+    }
+
     private Psicologo validarExiste(UUID lookupId) throws SistemaException {
+        acessoService.garantirPsicologo(lookupId);
         Optional<Psicologo> opt = psicologoService.buscarPor(lookupId);
         if (opt.isEmpty()) {
             throw new NaoEncontradoException("Psicólogo com o ID " + lookupId + " não foi encontrado.");

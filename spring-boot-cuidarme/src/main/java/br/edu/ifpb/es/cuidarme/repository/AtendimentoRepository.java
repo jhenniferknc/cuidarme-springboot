@@ -1,5 +1,6 @@
 package br.edu.ifpb.es.cuidarme.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +18,9 @@ public interface AtendimentoRepository extends JpaRepository<Atendimento, UUID> 
 
     @Query("SELECT a FROM Atendimento a WHERE a.lookupId = :lookupId")
     Optional<Atendimento> findByLookupId(@Param("lookupId") UUID lookupId);
+
+    @Query("SELECT a FROM Atendimento a WHERE a.paciente.psicologo.lookupId = :psicologoId")
+    List<Atendimento> findByPsicologo(@Param("psicologoId") UUID psicologoId);
 
     @Query("""
     SELECT a FROM Atendimento a

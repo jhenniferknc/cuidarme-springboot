@@ -1,5 +1,6 @@
 package br.edu.ifpb.es.cuidarme.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +18,9 @@ public interface PacienteRepository extends JpaRepository<Paciente, UUID> {
 
     @Query("SELECT p FROM Paciente p WHERE p.lookupId = :lookupId")
     Optional<Paciente> findByLookupId(@Param("lookupId") UUID lookupId);
+
+    @Query("SELECT p FROM Paciente p WHERE p.psicologo.lookupId = :psicologoId")
+    List<Paciente> findByPsicologo(@Param("psicologoId") UUID psicologoId);
 
     boolean existsByCpf(String cpf);
 

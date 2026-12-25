@@ -18,6 +18,7 @@ import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteSalvarRequestDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioSalvarRequestDTO;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
 import br.edu.ifpb.es.cuidarme.service.AtendimentoService;
 import br.edu.ifpb.es.cuidarme.service.PacienteService;
 import br.edu.ifpb.es.cuidarme.service.ProntuarioService;
@@ -63,10 +64,13 @@ public class PacienteRestController implements PacienteRestControllerApi {
     @Autowired
     private ProntuarioService prontuarioService;
 
+    @Autowired
+    private AcessoService acessoService;
+
     @Override
     @GetMapping("/listar")
-    public ResponseEntity<List<PacienteResponseDTO>> listar() {
-        List<Paciente> objs = pacienteService.recuperarTodos();
+    public ResponseEntity<List<PacienteResponseDTO>> listar() throws SistemaException {
+        List<Paciente> objs = pacienteService.recuperarPorPsicologo(acessoService.psicologoLogado());
         List<PacienteResponseDTO> resultado = objs.stream()
                 .map(pacienteMapper::from)
                 .toList();
@@ -100,7 +104,11 @@ public class PacienteRestController implements PacienteRestControllerApi {
     @Override
     @DeleteMapping("/remover/{pacienteId}")
     public ResponseEntity<Void> remover(@PathVariable UUID pacienteId) throws SistemaException {
-        pacienteService.buscarPor(pacienteId).ifPresent(pacienteService::remover);
+        Optional<Paciente> paciente = pacienteService.buscarPor(pacienteId);
+        if (paciente.isPresent()) {
+            acessoService.garantirPaciente(paciente.get());
+            pacienteService.remover(paciente.get());
+        }
 
         return ResponseEntity.noContent().build();
     }
@@ -169,6 +177,7 @@ public class PacienteRestController implements PacienteRestControllerApi {
         if (opt.isEmpty()) {
             throw new NaoEncontradoException("Paciente com o ID " + lookupId + " não foi encontrado.");
         }
+        acessoService.garantirPaciente(opt.get());
         return opt.get();
     }
 }

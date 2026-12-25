@@ -1,6 +1,15 @@
 package br.edu.ifpb.es.cuidarme.prontuario;
 
+import static br.edu.ifpb.es.cuidarme.Autenticacao.PSICOLOGO_ID;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.logado;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.pacienteDoLogado;
+import br.edu.ifpb.es.cuidarme.config.SegurancaConfig;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
+import org.springframework.context.annotation.Import;
+
+import br.edu.ifpb.es.cuidarme.model.Paciente;
 import br.edu.ifpb.es.cuidarme.model.Prontuario;
+import br.edu.ifpb.es.cuidarme.model.Psicologo;
 import br.edu.ifpb.es.cuidarme.rest.ProntuarioRestController;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteIdDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioBuscarDTO;
@@ -30,6 +39,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@Import({SegurancaConfig.class, AcessoService.class})
 @WebMvcTest({ ProntuarioRestController.class })
 @AutoConfigureMockMvc
 public class ProntuarioRestControllerTest {
@@ -50,7 +60,7 @@ public class ProntuarioRestControllerTest {
     void deveRetornarTodosOsProntuariosAoListar() throws Exception {
         Prontuario p1 = mock(Prontuario.class);
         Prontuario p2 = mock(Prontuario.class);
-        when(prontuarioService.recuperarTodos()).thenReturn(Arrays.asList(p1, p2));
+        when(prontuarioService.recuperarPorPsicologo(PSICOLOGO_ID)).thenReturn(Arrays.asList(p1, p2));
 
         ProntuarioResponseDTO dto1 = new ProntuarioResponseDTO();
         dto1.setLookupId(UUID.randomUUID());
@@ -63,7 +73,7 @@ public class ProntuarioRestControllerTest {
         when(prontuarioMapper.from(p1)).thenReturn(dto1);
         when(prontuarioMapper.from(p2)).thenReturn(dto2);
 
-        mockMvc.perform(get("/prontuarios/listar"))
+        mockMvc.perform(get("/prontuarios/listar").with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].descricao").value("Prontuario 1"))
@@ -74,6 +84,7 @@ public class ProntuarioRestControllerTest {
     void deveBuscarProntuarioPorIdComSucesso() throws Exception {
         UUID id = UUID.randomUUID();
         Prontuario p = mock(Prontuario.class);
+        when(p.getPaciente()).thenReturn(pacienteDoLogado());
         when(prontuarioService.buscarPor(id)).thenReturn(Optional.of(p));
 
         ProntuarioResponseDTO dto = new ProntuarioResponseDTO();
@@ -81,10 +92,27 @@ public class ProntuarioRestControllerTest {
         dto.setDescricao("Consulta de rotina");
         when(prontuarioMapper.from(p)).thenReturn(dto);
 
-        mockMvc.perform(get("/prontuarios/buscar/{prontuarioId}", id))
+        mockMvc.perform(get("/prontuarios/buscar/{prontuarioId}", id).with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lookupId").value(id.toString()))
                 .andExpect(jsonPath("$.descricao").value("Consulta de rotina"));
+    }
+
+    @Test
+    void deveNegarProntuarioDePacienteDeOutroPsicologo() throws Exception {
+        UUID id = UUID.randomUUID();
+        Psicologo outro = new Psicologo();
+        outro.setLookupId(UUID.randomUUID());
+        Paciente paciente = new Paciente();
+        paciente.setPsicologo(outro);
+        Prontuario p = mock(Prontuario.class);
+        when(p.getPaciente()).thenReturn(paciente);
+        when(prontuarioService.buscarPor(id)).thenReturn(Optional.of(p));
+
+        mockMvc.perform(delete("/prontuarios/remover/{prontuarioId}", id).with(logado()))
+                .andExpect(status().isForbidden());
+
+        verify(prontuarioService, never()).remover(any());
     }
 
     @Test
@@ -92,7 +120,7 @@ public class ProntuarioRestControllerTest {
         UUID id = UUID.randomUUID();
         when(prontuarioService.buscarPor(id)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/prontuarios/buscar/{prontuarioId}", id))
+        mockMvc.perform(get("/prontuarios/buscar/{prontuarioId}", id).with(logado()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Prontuário com o ID " + id + " não foi encontrado."));
     }
@@ -101,6 +129,7 @@ public class ProntuarioRestControllerTest {
     void deveAtualizarProntuarioComSucesso() throws Exception {
         UUID id = UUID.randomUUID();
         Prontuario pExistente = mock(Prontuario.class);
+        when(pExistente.getPaciente()).thenReturn(pacienteDoLogado());
         Prontuario pAtualizado = mock(Prontuario.class);
 
         ProntuarioSalvarRequestDTO requestDTO = new ProntuarioSalvarRequestDTO();
@@ -119,7 +148,7 @@ public class ProntuarioRestControllerTest {
         responseDTO.setDescricao("Descrição atualizada");
         when(prontuarioMapper.from(pAtualizado)).thenReturn(responseDTO);
 
-        mockMvc.perform(patch("/prontuarios/atualizar/{prontuarioId}", id)
+        mockMvc.perform(patch("/prontuarios/atualizar/{prontuarioId}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTO)))
                 .andExpect(status().isOk())
@@ -134,7 +163,7 @@ public class ProntuarioRestControllerTest {
         UUID id = UUID.randomUUID();
         ProntuarioSalvarRequestDTO requestDTOInvalido = new ProntuarioSalvarRequestDTO();
 
-        mockMvc.perform(patch("/prontuarios/atualizar/{prontuarioId}", id)
+        mockMvc.perform(patch("/prontuarios/atualizar/{prontuarioId}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTOInvalido)))
                 .andExpect(status().isBadRequest())
@@ -147,9 +176,10 @@ public class ProntuarioRestControllerTest {
     void deveRemoverProntuarioExistenteComSucesso() throws Exception {
         UUID id = UUID.randomUUID();
         Prontuario p = mock(Prontuario.class);
+        when(p.getPaciente()).thenReturn(pacienteDoLogado());
         when(prontuarioService.buscarPor(id)).thenReturn(Optional.of(p));
 
-        mockMvc.perform(delete("/prontuarios/remover/{prontuarioId}", id))
+        mockMvc.perform(delete("/prontuarios/remover/{prontuarioId}", id).with(logado()))
                 .andExpect(status().isNoContent());
 
         verify(prontuarioService).remover(p);
@@ -174,9 +204,9 @@ public class ProntuarioRestControllerTest {
         List<Prontuario> lista = Arrays.asList(p1, p2);
         Page<Prontuario> paginaMock = new PageImpl<>(lista, PageRequest.of(0, 2), 2);
 
-        when(prontuarioService.buscar(any(ProntuarioBuscarDTO.class))).thenReturn(paginaMock);
+        when(prontuarioService.buscarPorPsicologo(eq(PSICOLOGO_ID), any(ProntuarioBuscarDTO.class))).thenReturn(paginaMock);
 
-        mockMvc.perform(get("/prontuarios/buscar-paginado")
+        mockMvc.perform(get("/prontuarios/buscar-paginado").with(logado())
                         .param("numeroPagina", "0")
                         .param("tamanhoPagina", "2")
                         .accept(MediaType.APPLICATION_JSON))

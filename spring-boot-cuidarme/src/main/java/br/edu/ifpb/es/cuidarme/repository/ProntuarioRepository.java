@@ -1,5 +1,6 @@
 package br.edu.ifpb.es.cuidarme.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +18,12 @@ public interface ProntuarioRepository extends JpaRepository<Prontuario, Long> {
 
     @Query("SELECT p FROM Prontuario p WHERE p.lookupId = :lookupId")
     Optional<Prontuario> findByLookupId(@Param("lookupId") UUID lookupId);
+
+    @Query("SELECT p FROM Prontuario p WHERE p.paciente.psicologo.lookupId = :psicologoId")
+    List<Prontuario> findByPsicologo(@Param("psicologoId") UUID psicologoId);
+
+    @Query("SELECT p FROM Prontuario p WHERE p.paciente.psicologo.lookupId = :psicologoId")
+    Page<Prontuario> findByPsicologo(@Param("psicologoId") UUID psicologoId, Pageable pageable);
 
     @Query("""
     SELECT p FROM Prontuario p

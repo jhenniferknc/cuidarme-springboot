@@ -1,5 +1,12 @@
 package br.edu.ifpb.es.cuidarme.atendimento;
 
+import static br.edu.ifpb.es.cuidarme.Autenticacao.PSICOLOGO_ID;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.logado;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.pacienteDoLogado;
+import br.edu.ifpb.es.cuidarme.config.SegurancaConfig;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
+import org.springframework.context.annotation.Import;
+
 import br.edu.ifpb.es.cuidarme.exception.EstadoInvalidoException;
 import static org.mockito.ArgumentMatchers.eq;
 import br.edu.ifpb.es.cuidarme.mapper.AtendimentoMapper;
@@ -34,6 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@Import({SegurancaConfig.class, AcessoService.class})
 @WebMvcTest({AtendimentoRestController.class})
 @AutoConfigureMockMvc
 public class AtendimentoRestControllerTest {
@@ -60,7 +68,7 @@ public class AtendimentoRestControllerTest {
     void deveCadastrarPagamentoAtreladoAoAtendimento() throws Exception {
         UUID atendimentoId = UUID.randomUUID();
 
-        Paciente paciente = new Paciente();
+        Paciente paciente = pacienteDoLogado();
         Atendimento atendimento = mock(Atendimento.class);
         when(atendimento.getPaciente()).thenReturn(paciente);
 
@@ -90,7 +98,7 @@ public class AtendimentoRestControllerTest {
         when(pagamentoMapper.from(pagamentoSalvo))
                 .thenReturn(responseDTO);
 
-        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId)
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTO)))
                 .andExpect(status().isCreated())
@@ -117,7 +125,7 @@ public class AtendimentoRestControllerTest {
         when(pagamentoService.buscarPor(idInexistente))
                 .thenReturn(Optional.empty());
 
-        mockMvc.perform(patch("/pagamentos/atualizar/{pagamentoId}", idInexistente)
+        mockMvc.perform(patch("/pagamentos/atualizar/{pagamentoId}", idInexistente).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTO)))
                 .andExpect(status().isNotFound());
@@ -130,7 +138,7 @@ public class AtendimentoRestControllerTest {
         Atendimento atendimento1 = mock(Atendimento.class);
         Atendimento atendimento2 = mock(Atendimento.class);
 
-        when(atendimentoService.recuperarTodos()).thenReturn(List.of(atendimento1, atendimento2));
+        when(atendimentoService.recuperarPorPsicologo(PSICOLOGO_ID)).thenReturn(List.of(atendimento1, atendimento2));
 
         AtendimentoResponseDTO dto1 = new AtendimentoResponseDTO();
         dto1.setLookupId(UUID.randomUUID());
@@ -143,7 +151,7 @@ public class AtendimentoRestControllerTest {
         when(atendimentoMapper.from(atendimento1)).thenReturn(dto1);
         when(atendimentoMapper.from(atendimento2)).thenReturn(dto2);
 
-        mockMvc.perform(get("/atendimentos/listar"))
+        mockMvc.perform(get("/atendimentos/listar").with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].localidade").value("Esperança-PB"))
@@ -154,6 +162,7 @@ public class AtendimentoRestControllerTest {
     void deveBuscarOsAtendimentosExistentes() throws Exception {
         UUID id = UUID.randomUUID();
         Atendimento a = mock(Atendimento.class);
+        when(a.getPaciente()).thenReturn(pacienteDoLogado());
         when(atendimentoService.buscarPor(id)).thenReturn(Optional.of(a));
 
         AtendimentoResponseDTO dto = new AtendimentoResponseDTO();
@@ -161,7 +170,7 @@ public class AtendimentoRestControllerTest {
         dto.setLocalidade("Esperança-PB");
         when(atendimentoMapper.from(a)).thenReturn(dto);
 
-        mockMvc.perform(get("/atendimentos/buscar/{atendimentoId}", id))
+        mockMvc.perform(get("/atendimentos/buscar/{atendimentoId}", id).with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lookupId").value(id.toString()))
                 .andExpect(jsonPath("$.localidade").value("Esperança-PB"));
@@ -171,6 +180,7 @@ public class AtendimentoRestControllerTest {
     void deveAtualizarAtendimento() throws Exception {
         UUID atendimentoId = UUID.randomUUID();
         Atendimento atendimentoExistente = mock(Atendimento.class);
+        when(atendimentoExistente.getPaciente()).thenReturn(pacienteDoLogado());
         Atendimento atendimentoAtualizado = mock(Atendimento.class);
 
         AtendimentoSalvarRequestDTO requestDTO = new AtendimentoSalvarRequestDTO();
@@ -188,7 +198,7 @@ public class AtendimentoRestControllerTest {
         when(atendimentoService.atualizar(any(Atendimento.class))).thenReturn(atendimentoAtualizado);
         when(atendimentoMapper.from(atendimentoAtualizado)).thenReturn(responseDTO);
 
-        mockMvc.perform(patch("/atendimentos/atualizar/{atendimentoId}", atendimentoId)
+        mockMvc.perform(patch("/atendimentos/atualizar/{atendimentoId}", atendimentoId).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTO)))
                 .andExpect(status().isOk())
@@ -212,7 +222,7 @@ public class AtendimentoRestControllerTest {
         when(atendimentoService.buscarPor(idInexistente))
                 .thenReturn(Optional.empty());
 
-        mockMvc.perform(patch("/atendimentos/atualizar/{atendimentoId}", idInexistente)
+        mockMvc.perform(patch("/atendimentos/atualizar/{atendimentoId}", idInexistente).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTO)))
                 .andExpect(status().isNotFound());
@@ -231,7 +241,7 @@ public class AtendimentoRestControllerTest {
 
         when(atendimentoService.buscarPor(id)).thenReturn(Optional.empty());
 
-        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", id)
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isNotFound());
@@ -241,6 +251,7 @@ public class AtendimentoRestControllerTest {
     void deveSetarDataAtualQuandoOModeloMapeadoVierSemData() throws Exception {
         UUID atendimentoId = UUID.randomUUID();
         Atendimento atendimento = mock(Atendimento.class);
+        when(atendimento.getPaciente()).thenReturn(pacienteDoLogado());
         when(atendimentoService.buscarPor(atendimentoId)).thenReturn(Optional.of(atendimento));
 
         PagamentoSalvarRequestDTO requestDTO = new PagamentoSalvarRequestDTO();
@@ -261,7 +272,7 @@ public class AtendimentoRestControllerTest {
         when(pagamentoMapper.from(any(Pagamento.class)))
                 .thenReturn(new PagamentoResponseDTO());
 
-        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId)
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTO)))
                 .andExpect(status().isCreated());
@@ -273,7 +284,7 @@ public class AtendimentoRestControllerTest {
     void deveSetarDataAtualQuandoModeloMapeadoVierSemData() throws Exception {
         UUID atendimentoId = UUID.randomUUID();
         Atendimento atendimentoMock = mock(Atendimento.class);
-        Paciente pacienteMock = new Paciente();
+        Paciente pacienteMock = pacienteDoLogado();
 
         when(atendimentoService.buscarPor(atendimentoId)).thenReturn(Optional.of(atendimentoMock));
         when(atendimentoMock.getPaciente()).thenReturn(pacienteMock);
@@ -292,7 +303,7 @@ public class AtendimentoRestControllerTest {
         when(pagamentoService.criar(any(Pagamento.class))).thenReturn(pagamentoSemData);
         when(pagamentoMapper.from(any(Pagamento.class))).thenReturn(new PagamentoResponseDTO());
 
-        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId)
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTO)))
                 .andExpect(status().isCreated());
@@ -305,7 +316,7 @@ public class AtendimentoRestControllerTest {
     void naoDeveAlterarDataQuandoJaEstiverPreenchida() throws Exception {
         UUID atendimentoId = UUID.randomUUID();
         Atendimento atendimento = mock(Atendimento.class);
-        Paciente paciente = new Paciente();
+        Paciente paciente = pacienteDoLogado();
 
         when(atendimentoService.buscarPor(atendimentoId)).thenReturn(Optional.of(atendimento));
         when(atendimento.getPaciente()).thenReturn(paciente);
@@ -325,7 +336,7 @@ public class AtendimentoRestControllerTest {
         dto.setMetodo(Metodo.PIX);
         dto.setStatus("PAGO");
 
-        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId)
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isCreated());
@@ -337,6 +348,7 @@ public class AtendimentoRestControllerTest {
     void deveRemarcarAtendimento() throws Exception {
         UUID id = UUID.randomUUID();
         Atendimento atendimento = new Atendimento();
+        atendimento.setPaciente(pacienteDoLogado());
         Atendimento remarcado = new Atendimento();
         AtendimentoResponseDTO resposta = new AtendimentoResponseDTO();
         resposta.setLookupId(id);
@@ -347,7 +359,7 @@ public class AtendimentoRestControllerTest {
                 .thenReturn(remarcado);
         when(atendimentoMapper.from(remarcado)).thenReturn(resposta);
 
-        mockMvc.perform(patch("/atendimentos/remarcar/{id}", id)
+        mockMvc.perform(patch("/atendimentos/remarcar/{id}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"data\": \"2026-12-03T09:30:00\", \"localidade\": \"Consultório\"}"))
                 .andExpect(status().isOk())
@@ -356,7 +368,7 @@ public class AtendimentoRestControllerTest {
 
     @Test
     void remarcarSemLocalidadeDeveRetornar400() throws Exception {
-        mockMvc.perform(patch("/atendimentos/remarcar/{id}", UUID.randomUUID())
+        mockMvc.perform(patch("/atendimentos/remarcar/{id}", UUID.randomUUID()).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"data\": \"2026-12-03T09:30:00\", \"localidade\": \"\"}"))
                 .andExpect(status().isBadRequest());
@@ -368,11 +380,12 @@ public class AtendimentoRestControllerTest {
     void remarcarAtendimentoCanceladoDeveRetornar400() throws Exception {
         UUID id = UUID.randomUUID();
         Atendimento atendimento = new Atendimento();
+        atendimento.setPaciente(pacienteDoLogado());
         when(atendimentoService.buscarPor(id)).thenReturn(Optional.of(atendimento));
         when(atendimentoService.remarcar(any(), any(), any()))
                 .thenThrow(new EstadoInvalidoException("Não é possível remarcar um atendimento cancelado."));
 
-        mockMvc.perform(patch("/atendimentos/remarcar/{id}", id)
+        mockMvc.perform(patch("/atendimentos/remarcar/{id}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"data\": \"2026-12-03T09:30:00\", \"localidade\": \"Online\"}"))
                 .andExpect(status().isBadRequest())
@@ -384,7 +397,7 @@ public class AtendimentoRestControllerTest {
         UUID id = UUID.randomUUID();
         when(atendimentoService.buscarPor(id)).thenReturn(Optional.empty());
 
-        mockMvc.perform(patch("/atendimentos/remarcar/{id}", id)
+        mockMvc.perform(patch("/atendimentos/remarcar/{id}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"data\": \"2026-12-03T09:30:00\", \"localidade\": \"Online\"}"))
                 .andExpect(status().isNotFound());
@@ -394,6 +407,7 @@ public class AtendimentoRestControllerTest {
     void deveCancelarAtendimento() throws Exception {
         UUID id = UUID.randomUUID();
         Atendimento atendimento = new Atendimento();
+        atendimento.setPaciente(pacienteDoLogado());
         AtendimentoResponseDTO resposta = new AtendimentoResponseDTO();
         resposta.setStatus(StatusAtendimento.CANCELADO);
 
@@ -401,9 +415,26 @@ public class AtendimentoRestControllerTest {
         when(atendimentoService.cancelar(atendimento)).thenReturn(atendimento);
         when(atendimentoMapper.from(atendimento)).thenReturn(resposta);
 
-        mockMvc.perform(patch("/atendimentos/cancelar/{id}", id))
+        mockMvc.perform(patch("/atendimentos/cancelar/{id}", id).with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELADO"));
+    }
+
+    @Test
+    void cancelarAtendimentoDeOutroPsicologoDeveRetornar403() throws Exception {
+        UUID id = UUID.randomUUID();
+        Psicologo outro = new Psicologo();
+        outro.setLookupId(UUID.randomUUID());
+        Paciente paciente = new Paciente();
+        paciente.setPsicologo(outro);
+        Atendimento atendimento = new Atendimento();
+        atendimento.setPaciente(paciente);
+        when(atendimentoService.buscarPor(id)).thenReturn(Optional.of(atendimento));
+
+        mockMvc.perform(patch("/atendimentos/cancelar/{id}", id).with(logado()))
+                .andExpect(status().isForbidden());
+
+        verify(atendimentoService, never()).cancelar(any());
     }
 
     @Test
@@ -411,7 +442,7 @@ public class AtendimentoRestControllerTest {
         UUID id = UUID.randomUUID();
         when(atendimentoService.buscarPor(id)).thenReturn(Optional.empty());
 
-        mockMvc.perform(patch("/atendimentos/cancelar/{id}", id))
+        mockMvc.perform(patch("/atendimentos/cancelar/{id}", id).with(logado()))
                 .andExpect(status().isNotFound());
     }
 

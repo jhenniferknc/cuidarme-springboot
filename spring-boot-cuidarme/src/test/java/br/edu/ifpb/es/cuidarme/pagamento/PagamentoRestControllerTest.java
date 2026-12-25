@@ -1,8 +1,17 @@
 package br.edu.ifpb.es.cuidarme.pagamento;
 
+import static br.edu.ifpb.es.cuidarme.Autenticacao.PSICOLOGO_ID;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.logado;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.pacienteDoLogado;
+import br.edu.ifpb.es.cuidarme.config.SegurancaConfig;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
+import org.springframework.context.annotation.Import;
+
 import br.edu.ifpb.es.cuidarme.mapper.PagamentoMapper;
 import br.edu.ifpb.es.cuidarme.model.Metodo;
+import br.edu.ifpb.es.cuidarme.model.Paciente;
 import br.edu.ifpb.es.cuidarme.model.Pagamento;
+import br.edu.ifpb.es.cuidarme.model.Psicologo;
 import br.edu.ifpb.es.cuidarme.model.StatusPagamento;
 import br.edu.ifpb.es.cuidarme.rest.PagamentoRestController;
 import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoResponseDTO;
@@ -27,6 +36,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@Import({SegurancaConfig.class, AcessoService.class})
 @WebMvcTest({ PagamentoRestController.class })
 @AutoConfigureMockMvc
 public class PagamentoRestControllerTest {
@@ -52,7 +62,7 @@ public class PagamentoRestControllerTest {
         Pagamento pagamento1 = mock(Pagamento.class);
         Pagamento pagamento2 = mock(Pagamento.class);
 
-        when(pagamentoService.recuperarTodos())
+        when(pagamentoService.recuperarPorPsicologo(PSICOLOGO_ID))
                 .thenReturn(List.of(pagamento1, pagamento2));
 
         PagamentoResponseDTO dto1 = new PagamentoResponseDTO();
@@ -68,7 +78,7 @@ public class PagamentoRestControllerTest {
         when(pagamentoMapper.from(pagamento1)).thenReturn(dto1);
         when(pagamentoMapper.from(pagamento2)).thenReturn(dto2);
 
-        mockMvc.perform(get("/pagamentos/listar"))
+        mockMvc.perform(get("/pagamentos/listar").with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2))
                 .andExpect(jsonPath("$[0].metodo").value("PIX"))
@@ -78,9 +88,9 @@ public class PagamentoRestControllerTest {
     @Test
     void deveRetornarListaVaziaAoListarPagamentos() throws Exception {
 
-        when(pagamentoService.recuperarTodos()).thenReturn(List.of());
+        when(pagamentoService.recuperarPorPsicologo(PSICOLOGO_ID)).thenReturn(List.of());
 
-        mockMvc.perform(get("/pagamentos/listar"))
+        mockMvc.perform(get("/pagamentos/listar").with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$").isEmpty());
@@ -92,6 +102,7 @@ public class PagamentoRestControllerTest {
         UUID id = UUID.randomUUID();
 
         Pagamento pagamento = mock(Pagamento.class);
+        when(pagamento.getPaciente()).thenReturn(pacienteDoLogado());
 
         when(pagamentoService.buscarPor(id))
                 .thenReturn(Optional.of(pagamento));
@@ -103,7 +114,7 @@ public class PagamentoRestControllerTest {
 
         when(pagamentoMapper.from(pagamento)).thenReturn(dto);
 
-        mockMvc.perform(get("/pagamentos/buscar/{pagamentoId}", id))
+        mockMvc.perform(get("/pagamentos/buscar/{pagamentoId}", id).with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lookupId").value(id.toString()))
                 .andExpect(jsonPath("$.metodo").value("PIX"))
@@ -118,7 +129,7 @@ public class PagamentoRestControllerTest {
         when(pagamentoService.buscarPor(id))
                 .thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/pagamentos/buscar/{pagamentoId}", id))
+        mockMvc.perform(get("/pagamentos/buscar/{pagamentoId}", id).with(logado()))
                 .andExpect(status().isNotFound());
     }
 
@@ -128,6 +139,7 @@ public class PagamentoRestControllerTest {
         UUID id = UUID.randomUUID();
 
         Pagamento pagamentoExistente = mock(Pagamento.class);
+        when(pagamentoExistente.getPaciente()).thenReturn(pacienteDoLogado());
         Pagamento pagamentoAtualizado = mock(Pagamento.class);
 
         PagamentoSalvarRequestDTO requestDTO = new PagamentoSalvarRequestDTO();
@@ -152,7 +164,7 @@ public class PagamentoRestControllerTest {
                 .thenReturn(responseDTO);
 
         mockMvc.perform(
-                        patch("/pagamentos/atualizar/{pagamentoId}", id)
+                        patch("/pagamentos/atualizar/{pagamentoId}", id).with(logado())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(requestDTO))
                 )
@@ -179,7 +191,7 @@ public class PagamentoRestControllerTest {
                 .thenReturn(Optional.empty());
 
         mockMvc.perform(
-                        patch("/pagamentos/atualizar/{pagamentoId}", id)
+                        patch("/pagamentos/atualizar/{pagamentoId}", id).with(logado())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(objectMapper.writeValueAsString(requestDTO))
                 )
@@ -192,14 +204,32 @@ public class PagamentoRestControllerTest {
         UUID id = UUID.randomUUID();
 
         Pagamento pagamento = mock(Pagamento.class);
+        when(pagamento.getPaciente()).thenReturn(pacienteDoLogado());
 
         when(pagamentoService.buscarPor(id))
                 .thenReturn(Optional.of(pagamento));
 
-        mockMvc.perform(delete("/pagamentos/remover/{pagamentoId}", id))
+        mockMvc.perform(delete("/pagamentos/remover/{pagamentoId}", id).with(logado()))
                 .andExpect(status().isNoContent());
 
         verify(pagamentoService).remover(pagamento);
+    }
+
+    @Test
+    void deveNegarPagamentoDePacienteDeOutroPsicologo() throws Exception {
+
+        UUID id = UUID.randomUUID();
+        Psicologo outro = new Psicologo();
+        outro.setLookupId(UUID.randomUUID());
+        Paciente paciente = new Paciente();
+        paciente.setPsicologo(outro);
+
+        Pagamento pagamento = mock(Pagamento.class);
+        when(pagamento.getPaciente()).thenReturn(paciente);
+        when(pagamentoService.buscarPor(id)).thenReturn(Optional.of(pagamento));
+
+        mockMvc.perform(get("/pagamentos/buscar/{pagamentoId}", id).with(logado()))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -210,7 +240,7 @@ public class PagamentoRestControllerTest {
         when(pagamentoService.buscarPor(id))
                 .thenReturn(Optional.empty());
 
-        mockMvc.perform(delete("/pagamentos/remover/{pagamentoId}", id))
+        mockMvc.perform(delete("/pagamentos/remover/{pagamentoId}", id).with(logado()))
                 .andExpect(status().isNotFound());
     }
 }

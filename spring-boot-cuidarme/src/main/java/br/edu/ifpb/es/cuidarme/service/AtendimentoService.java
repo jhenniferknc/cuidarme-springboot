@@ -34,6 +34,10 @@ public class AtendimentoService {
         return repository.findAll();
     }
 
+    public List<Atendimento> recuperarPorPsicologo(UUID psicologoId) {
+        return repository.findByPsicologo(psicologoId);
+    }
+
     public Optional<Atendimento> buscarPor(UUID lookupId) {
         Atendimento objExemplo = Atendimento.builder()
                 .lookupId(lookupId)

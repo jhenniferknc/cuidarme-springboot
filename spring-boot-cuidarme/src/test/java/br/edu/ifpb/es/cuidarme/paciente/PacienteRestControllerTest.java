@@ -1,5 +1,11 @@
 package br.edu.ifpb.es.cuidarme.paciente;
 
+import static br.edu.ifpb.es.cuidarme.Autenticacao.PSICOLOGO_ID;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.logado;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.psicologoLogado;
+import br.edu.ifpb.es.cuidarme.config.SegurancaConfig;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
+
 import br.edu.ifpb.es.cuidarme.exception.ConflitoException;
 import br.edu.ifpb.es.cuidarme.mapper.AtendimentoMapper;
 import br.edu.ifpb.es.cuidarme.mapper.ContatoEmergenciaMapper;
@@ -9,6 +15,7 @@ import br.edu.ifpb.es.cuidarme.mapper.ProntuarioMapper;
 import br.edu.ifpb.es.cuidarme.model.Atendimento;
 import br.edu.ifpb.es.cuidarme.model.Endereco;
 import br.edu.ifpb.es.cuidarme.model.Paciente;
+import br.edu.ifpb.es.cuidarme.model.Psicologo;
 import br.edu.ifpb.es.cuidarme.rest.PacienteRestController;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoSalvarRequestDTO;
@@ -25,12 +32,14 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -38,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest({ PacienteRestController.class })
 // mappers reais p testar os campos opcionais 
-@Import({ PacienteMapper.class, EnderecoMapper.class, ContatoEmergenciaMapper.class })
+@Import({ PacienteMapper.class, EnderecoMapper.class, ContatoEmergenciaMapper.class, SegurancaConfig.class, AcessoService.class })
 class PacienteRestControllerTest {
 
     @Autowired
@@ -86,7 +95,68 @@ class PacienteRestControllerTest {
         Endereco e = new Endereco();
         e.setCep("58135000");
         p.setEnderecoPessoal(e);
+        p.setPsicologo(psicologoLogado());
         return p;
+    }
+
+    private Paciente pacienteDeOutroPsicologo(UUID id) {
+        Paciente p = pacienteExistente(id);
+        Psicologo outro = new Psicologo();
+        outro.setLookupId(UUID.randomUUID());
+        p.setPsicologo(outro);
+        return p;
+    }
+
+    @Test
+    void semTokenDeveRetornar401() throws Exception {
+        mockMvc.perform(get("/pacientes/buscar/{id}", UUID.randomUUID()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Sessão inválida ou expirada. Faça login novamente."));
+
+        verifyNoInteractions(pacienteService);
+    }
+
+    @Test
+    void tokenInvalidoDeveRetornar401() throws Exception {
+        mockMvc.perform(get("/pacientes/buscar/{id}", UUID.randomUUID())
+                        .header("Authorization", "Bearer token-falso"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(pacienteService);
+    }
+
+    @Test
+    void buscarPacienteDeOutroPsicologoDeveRetornar403() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(pacienteService.buscarPor(id)).thenReturn(Optional.of(pacienteDeOutroPsicologo(id)));
+
+        mockMvc.perform(get("/pacientes/buscar/{id}", id).with(logado()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Você não tem acesso a este recurso."));
+    }
+
+    @Test
+    void removerPacienteDeOutroPsicologoDeveRetornar403SemRemover() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(pacienteService.buscarPor(id)).thenReturn(Optional.of(pacienteDeOutroPsicologo(id)));
+
+        mockMvc.perform(delete("/pacientes/remover/{id}", id).with(logado()))
+                .andExpect(status().isForbidden());
+
+        verify(pacienteService, never()).remover(any());
+    }
+
+    @Test
+    void listarDeveTrazerSoOsPacientesDoPsicologoLogado() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(pacienteService.recuperarPorPsicologo(PSICOLOGO_ID)).thenReturn(List.of(pacienteExistente(id)));
+
+        mockMvc.perform(get("/pacientes/listar").with(logado()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].lookupId").value(id.toString()));
+
+        verify(pacienteService, never()).recuperarTodos();
     }
 
     @Test
@@ -95,7 +165,7 @@ class PacienteRestControllerTest {
         Paciente p = pacienteExistente(id);
         when(pacienteService.buscarPor(id)).thenReturn(Optional.of(p));
 
-        mockMvc.perform(delete("/pacientes/remover/{id}", id))
+        mockMvc.perform(delete("/pacientes/remover/{id}", id).with(logado()))
                 .andExpect(status().isNoContent());
 
         verify(pacienteService).remover(p);
@@ -106,7 +176,7 @@ class PacienteRestControllerTest {
         UUID id = UUID.randomUUID();
         when(pacienteService.buscarPor(id)).thenReturn(Optional.empty());
 
-        mockMvc.perform(delete("/pacientes/remover/{id}", id))
+        mockMvc.perform(delete("/pacientes/remover/{id}", id).with(logado()))
                 .andExpect(status().isNoContent());
 
         verify(pacienteService, never()).remover(any());
@@ -122,7 +192,7 @@ class PacienteRestControllerTest {
             return p;
         });
 
-        mockMvc.perform(patch("/pacientes/atualizar/{id}", id)
+        mockMvc.perform(patch("/pacientes/atualizar/{id}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_SEM_OPCIONAIS))
                 .andExpect(status().isOk())
@@ -144,7 +214,7 @@ class PacienteRestControllerTest {
                 "contatoEmergencia": {"nome": "", "telefone": "", "parentesco": ""},
                 "enderecoPessoal\"""");
 
-        mockMvc.perform(patch("/pacientes/atualizar/{id}", id)
+        mockMvc.perform(patch("/pacientes/atualizar/{id}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(corpo))
                 .andExpect(status().isOk())
@@ -157,7 +227,7 @@ class PacienteRestControllerTest {
         UUID id = UUID.randomUUID();
         String corpo = CORPO_SEM_OPCIONAIS.replace("\"cidade\": \"Esperança\"", "\"cidade\": \"\"");
 
-        mockMvc.perform(patch("/pacientes/atualizar/{id}", id)
+        mockMvc.perform(patch("/pacientes/atualizar/{id}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(corpo))
                 .andExpect(status().isBadRequest())
@@ -171,7 +241,7 @@ class PacienteRestControllerTest {
         UUID id = UUID.randomUUID();
         when(pacienteService.buscarPor(id)).thenReturn(Optional.empty());
 
-        mockMvc.perform(patch("/pacientes/atualizar/{id}", id)
+        mockMvc.perform(patch("/pacientes/atualizar/{id}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_SEM_OPCIONAIS))
                 .andExpect(status().isNotFound());
@@ -184,7 +254,7 @@ class PacienteRestControllerTest {
         when(pacienteService.atualizar(any(Paciente.class)))
                 .thenThrow(new ConflitoException("Já existe um paciente cadastrado com este CPF."));
 
-        mockMvc.perform(patch("/pacientes/atualizar/{id}", id)
+        mockMvc.perform(patch("/pacientes/atualizar/{id}", id).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_SEM_OPCIONAIS))
                 .andExpect(status().isConflict())
@@ -213,7 +283,7 @@ class PacienteRestControllerTest {
         when(atendimentoService.criar(mapeado)).thenReturn(mapeado);
         when(atendimentoMapper.from(mapeado)).thenReturn(respostaAtendimento(atendimentoId));
 
-        mockMvc.perform(post("/pacientes/cadastrar-atendimentos/{id}", pacienteId)
+        mockMvc.perform(post("/pacientes/cadastrar-atendimentos/{id}", pacienteId).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_ATENDIMENTO.formatted(atendimentoId)))
                 .andExpect(status().isCreated())
@@ -235,7 +305,7 @@ class PacienteRestControllerTest {
         when(atendimentoService.buscarPor(atendimentoId)).thenReturn(Optional.of(existente));
         when(atendimentoMapper.from(existente)).thenReturn(respostaAtendimento(atendimentoId));
 
-        mockMvc.perform(post("/pacientes/cadastrar-atendimentos/{id}", pacienteId)
+        mockMvc.perform(post("/pacientes/cadastrar-atendimentos/{id}", pacienteId).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_ATENDIMENTO.formatted(atendimentoId)))
                 .andExpect(status().isOk())
@@ -255,7 +325,7 @@ class PacienteRestControllerTest {
         when(pacienteService.buscarPor(pacienteId)).thenReturn(Optional.of(pacienteExistente(pacienteId)));
         when(atendimentoService.buscarPor(atendimentoId)).thenReturn(Optional.of(existente));
 
-        mockMvc.perform(post("/pacientes/cadastrar-atendimentos/{id}", pacienteId)
+        mockMvc.perform(post("/pacientes/cadastrar-atendimentos/{id}", pacienteId).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_ATENDIMENTO.formatted(atendimentoId)))
                 .andExpect(status().isConflict());

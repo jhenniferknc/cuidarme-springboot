@@ -18,6 +18,7 @@ import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoSalvarRequestDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoSalvarRequestDTO;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
 import br.edu.ifpb.es.cuidarme.service.AtendimentoService;
 import br.edu.ifpb.es.cuidarme.service.PagamentoService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,11 +44,13 @@ public class AtendimentoRestController implements AtendimentoRestControllerApi {
     @Autowired
     private PagamentoMapper pagamentoMapper;
 
+    @Autowired
+    private AcessoService acessoService;
+
     @Override
     @PostMapping("/cadastrar-pagamento/{atendimentoId}")
-    public ResponseEntity<PagamentoResponseDTO> adicionarPagamento(@PathVariable UUID atendimentoId, @RequestBody @Valid PagamentoSalvarRequestDTO dto) throws NaoEncontradoException {
-        Atendimento atendimento = atendimentoService.buscarPor(atendimentoId)
-                .orElseThrow(() -> new NaoEncontradoException("Atendimento com ID " + atendimentoId + " não encontrado."));
+    public ResponseEntity<PagamentoResponseDTO> adicionarPagamento(@PathVariable UUID atendimentoId, @RequestBody @Valid PagamentoSalvarRequestDTO dto) throws SistemaException {
+        Atendimento atendimento = validarExiste(atendimentoId);
         Pagamento novoPagamento = pagamentoMapper.from(dto);
         novoPagamento.setAtendimento(atendimento);
         novoPagamento.setPaciente(atendimento.getPaciente());
@@ -67,8 +70,8 @@ public class AtendimentoRestController implements AtendimentoRestControllerApi {
 
     @Override
     @GetMapping("/listar")
-    public ResponseEntity<List<AtendimentoResponseDTO>> listar() {
-        List<Atendimento> objs = atendimentoService.recuperarTodos();
+    public ResponseEntity<List<AtendimentoResponseDTO>> listar() throws SistemaException {
+        List<Atendimento> objs = atendimentoService.recuperarPorPsicologo(acessoService.psicologoLogado());
         List<AtendimentoResponseDTO> resultado = objs.stream()
                 .map(atendimentoMapper::from)
                 .toList();
@@ -119,6 +122,7 @@ public class AtendimentoRestController implements AtendimentoRestControllerApi {
         if (opt.isEmpty()) {
             throw new NaoEncontradoException("Atendimento com o ID " + lookupId + " não foi encontrado.");
         }
+        acessoService.garantirPaciente(opt.get().getPaciente());
         return opt.get();
     }
 }

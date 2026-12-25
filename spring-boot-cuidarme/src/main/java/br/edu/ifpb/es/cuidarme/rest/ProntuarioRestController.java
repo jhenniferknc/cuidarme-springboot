@@ -11,6 +11,7 @@ import br.edu.ifpb.es.cuidarme.model.Prontuario;
 import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioBuscarDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioSalvarRequestDTO;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
 import br.edu.ifpb.es.cuidarme.service.ProntuarioService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -30,10 +31,13 @@ public class ProntuarioRestController implements ProntuarioRestControllerApi {
     @Autowired
     private ProntuarioService prontuarioService;
 
+    @Autowired
+    private AcessoService acessoService;
+
     @Override
     @GetMapping("/listar")
-    public ResponseEntity<List<ProntuarioResponseDTO>> listar() {
-        List<Prontuario> objs = prontuarioService.recuperarTodos();
+    public ResponseEntity<List<ProntuarioResponseDTO>> listar() throws SistemaException {
+        List<Prontuario> objs = prontuarioService.recuperarPorPsicologo(acessoService.psicologoLogado());
         List<ProntuarioResponseDTO> resultado = objs.stream()
                 .map(prontuarioMapper::from)
                 .toList();
@@ -76,6 +80,7 @@ public class ProntuarioRestController implements ProntuarioRestControllerApi {
         if (opt.isEmpty()) {
             throw new NaoEncontradoException("Prontuário com o ID " + lookupId + " não foi encontrado.");
         }
+        acessoService.garantirPaciente(opt.get().getPaciente());
         return opt.get();
     }
 
@@ -83,13 +88,13 @@ public class ProntuarioRestController implements ProntuarioRestControllerApi {
     @GetMapping("/buscar-paginado")
     public ResponseEntity<Page<ProntuarioResponseDTO>> buscarPaginado(
             @RequestParam(defaultValue = "0", required = false) int numeroPagina,
-            @RequestParam(defaultValue = "10", required = false) int tamanhoPagina) {
+            @RequestParam(defaultValue = "10", required = false) int tamanhoPagina) throws SistemaException {
 
         ProntuarioBuscarDTO buscarDTO = new ProntuarioBuscarDTO();
         buscarDTO.setNumeroPagina(numeroPagina);
         buscarDTO.setTamanhoPagina(tamanhoPagina);
 
-        Page<Prontuario> pagina = prontuarioService.buscar(buscarDTO);
+        Page<Prontuario> pagina = prontuarioService.buscarPorPsicologo(acessoService.psicologoLogado(), buscarDTO);
 
         Page<ProntuarioResponseDTO> resultado = pagina.map(prontuarioMapper::from);
 

@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
+import br.edu.ifpb.es.cuidarme.exception.AcessoNegadoException;
 import br.edu.ifpb.es.cuidarme.exception.ConflitoException;
 import br.edu.ifpb.es.cuidarme.exception.NaoAutorizadoException;
 import br.edu.ifpb.es.cuidarme.exception.NaoEncontradoException;
@@ -32,7 +33,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 
 	static enum ErrorType {
-		ERRO_INESPERADO, REQUISICAO_INVALIDA, ESTADO_INVÁLIDO, ERRO_DE_VALIDAÇÃO, NAO_ENCONTRADO, CONFLITO, NAO_AUTORIZADO;
+		ERRO_INESPERADO, REQUISICAO_INVALIDA, ESTADO_INVÁLIDO, ERRO_DE_VALIDAÇÃO, NAO_ENCONTRADO, CONFLITO, NAO_AUTORIZADO, ACESSO_NEGADO;
 	}
 	
 	@ExceptionHandler(Exception.class)
@@ -59,6 +60,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(NaoAutorizadoException.class)
 	public ProblemDetail handleNaoAutorizadoException(NaoAutorizadoException ex){
 		return buildProblemDetail(ex, HttpStatus.UNAUTHORIZED, ErrorType.NAO_AUTORIZADO);
+	}
+
+	@ExceptionHandler(AcessoNegadoException.class)
+	public ProblemDetail handleAcessoNegadoException(AcessoNegadoException ex) {
+		return buildProblemDetail(ex, HttpStatus.FORBIDDEN, ErrorType.ACESSO_NEGADO);
 	}
 
 	@ExceptionHandler(ConflitoException.class)

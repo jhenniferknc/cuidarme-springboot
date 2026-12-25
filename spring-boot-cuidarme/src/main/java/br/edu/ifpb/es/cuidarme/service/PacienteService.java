@@ -38,6 +38,10 @@ public class PacienteService {
         return repository.findAll();
     }
 
+    public List<Paciente> recuperarPorPsicologo(UUID psicologoId) {
+        return repository.findByPsicologo(psicologoId);
+    }
+
     public Optional<Paciente> buscarPor(UUID lookupId) {
         return repository.findById(lookupId);
     }

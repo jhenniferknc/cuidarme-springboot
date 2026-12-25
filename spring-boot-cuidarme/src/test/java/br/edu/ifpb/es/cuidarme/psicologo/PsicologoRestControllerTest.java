@@ -1,5 +1,16 @@
 package br.edu.ifpb.es.cuidarme.psicologo;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.web.servlet.MvcResult;
+import com.jayway.jsonpath.JsonPath;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.PSICOLOGO_ID;
+import static br.edu.ifpb.es.cuidarme.Autenticacao.logado;
+import br.edu.ifpb.es.cuidarme.config.SegurancaConfig;
+import br.edu.ifpb.es.cuidarme.service.AcessoService;
+import br.edu.ifpb.es.cuidarme.service.TokenService;
+
 import br.edu.ifpb.es.cuidarme.exception.ConflitoException;
 import br.edu.ifpb.es.cuidarme.exception.NaoAutorizadoException;
 import br.edu.ifpb.es.cuidarme.mapper.AtendimentoMapper;
@@ -40,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({ PsicologoRestController.class })
-@Import(PsicologoMapper.class) 
+@Import({ PsicologoMapper.class, SegurancaConfig.class, AcessoService.class, TokenService.class })
 class PsicologoRestControllerTest {
 
     @Autowired
@@ -48,6 +59,9 @@ class PsicologoRestControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
 
     @MockitoBean
     private PsicologoService psicologoService;
@@ -69,7 +83,7 @@ class PsicologoRestControllerTest {
 
     private Psicologo psicologoSalvo() {
         Psicologo p = new Psicologo();
-        p.setLookupId(UUID.randomUUID());
+        p.setLookupId(PSICOLOGO_ID);
         p.setNome("Ana");
         p.setEmail("ana@email.com");
         p.setSenha("$2a$10$hashqualquer");
@@ -100,13 +114,54 @@ class PsicologoRestControllerTest {
         Psicologo p = psicologoSalvo();
         when(psicologoService.validarLogin("ana@email.com", "senha1234")).thenReturn(p);
 
-        mockMvc.perform(post("/psicologos/login")
+        MvcResult resposta = mockMvc.perform(post("/psicologos/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(login("ana@email.com", "senha1234"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.lookupId").value(p.getLookupId().toString()))
                 .andExpect(jsonPath("$.email").value("ana@email.com"))
-                .andExpect(jsonPath("$.senha").doesNotExist());
+                .andExpect(jsonPath("$.senha").doesNotExist())
+                .andExpect(jsonPath("$.expiraEm").exists())
+                .andReturn();
+
+        String token = JsonPath.read(resposta.getResponse().getContentAsString(), "$.token");
+        assertEquals(p.getLookupId().toString(), jwtDecoder.decode(token).getSubject());
+    }
+
+    @Test
+    void tokenDoLoginDeveAbrirAsRotasDoPsicologo() throws Exception {
+        Psicologo p = psicologoSalvo();
+        when(psicologoService.validarLogin("ana@email.com", "senha1234")).thenReturn(p);
+        when(psicologoService.buscarPor(p.getLookupId())).thenReturn(Optional.of(p));
+
+        MvcResult resposta = mockMvc.perform(post("/psicologos/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(login("ana@email.com", "senha1234"))))
+                .andReturn();
+        String token = JsonPath.read(resposta.getResponse().getContentAsString(), "$.token");
+
+        mockMvc.perform(get("/psicologos/pacientes/{id}", p.getLookupId())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void rotaDeOutroPsicologoDeveRetornar403() throws Exception {
+        UUID outroId = UUID.randomUUID();
+
+        mockMvc.perform(get("/psicologos/pacientes/{id}", outroId).with(logado()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Você não tem acesso a este recurso."));
+
+        verify(psicologoService, never()).buscarPor(outroId);
+    }
+
+    @Test
+    void rotaDoPsicologoSemTokenDeveRetornar401() throws Exception {
+        mockMvc.perform(delete("/psicologos/remover/{id}", PSICOLOGO_ID))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(psicologoService);
     }
 
     @Test
@@ -140,6 +195,7 @@ class PsicologoRestControllerTest {
                         .content(json(cadastro("ana@email.com", "senha1234"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Ana"))
+                .andExpect(jsonPath("$.token").exists())
                 .andExpect(jsonPath("$.senha").doesNotExist());
     }
 
@@ -196,7 +252,7 @@ class PsicologoRestControllerTest {
         when(pacienteService.criar(mapeado)).thenReturn(mapeado);
         when(pacienteMapper.from(mapeado)).thenReturn(respostaPaciente(pacienteId));
 
-        mockMvc.perform(post("/psicologos/cadastrar-pacientes/{id}", psicologo.getLookupId())
+        mockMvc.perform(post("/psicologos/cadastrar-pacientes/{id}", psicologo.getLookupId()).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_PACIENTE.formatted(pacienteId)))
                 .andExpect(status().isCreated())
@@ -217,7 +273,7 @@ class PsicologoRestControllerTest {
         when(pacienteService.buscarPor(pacienteId)).thenReturn(Optional.of(existente));
         when(pacienteMapper.from(existente)).thenReturn(respostaPaciente(pacienteId));
 
-        mockMvc.perform(post("/psicologos/cadastrar-pacientes/{id}", psicologo.getLookupId())
+        mockMvc.perform(post("/psicologos/cadastrar-pacientes/{id}", psicologo.getLookupId()).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_PACIENTE.formatted(pacienteId)))
                 .andExpect(status().isOk())
@@ -230,6 +286,7 @@ class PsicologoRestControllerTest {
     void idDePacienteDeOutroPsicologoDeveRetornar409() throws Exception {
         Psicologo psicologo = psicologoSalvo();
         Psicologo outro = psicologoSalvo();
+        outro.setLookupId(UUID.randomUUID());
         UUID pacienteId = UUID.randomUUID();
         Paciente existente = new Paciente();
         existente.setLookupId(pacienteId);
@@ -238,7 +295,7 @@ class PsicologoRestControllerTest {
         when(psicologoService.buscarPor(psicologo.getLookupId())).thenReturn(Optional.of(psicologo));
         when(pacienteService.buscarPor(pacienteId)).thenReturn(Optional.of(existente));
 
-        mockMvc.perform(post("/psicologos/cadastrar-pacientes/{id}", psicologo.getLookupId())
+        mockMvc.perform(post("/psicologos/cadastrar-pacientes/{id}", psicologo.getLookupId()).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_PACIENTE.formatted(pacienteId)))
                 .andExpect(status().isConflict());
@@ -257,7 +314,7 @@ class PsicologoRestControllerTest {
         when(pacienteService.criar(any(Paciente.class)))
                 .thenThrow(new ConflitoException("Já existe um paciente cadastrado com este CPF."));
 
-        mockMvc.perform(post("/psicologos/cadastrar-pacientes/{id}", psicologo.getLookupId())
+        mockMvc.perform(post("/psicologos/cadastrar-pacientes/{id}", psicologo.getLookupId()).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CORPO_PACIENTE.formatted(pacienteId)))
                 .andExpect(status().isConflict())
@@ -275,7 +332,7 @@ class PsicologoRestControllerTest {
         when(pagamentoService.recuperarPorPsicologo(psicologo.getLookupId())).thenReturn(List.of(pagamento));
         when(pagamentoMapper.from(pagamento)).thenReturn(dto);
 
-        mockMvc.perform(get("/psicologos/pagamentos/{id}", psicologo.getLookupId()))
+        mockMvc.perform(get("/psicologos/pagamentos/{id}", psicologo.getLookupId()).with(logado()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].lookupId").value(dto.getLookupId().toString()));
@@ -286,10 +343,10 @@ class PsicologoRestControllerTest {
 
     @Test
     void listarPagamentosDePsicologoInexistenteDeveRetornar404() throws Exception {
-        UUID psicologoId = UUID.randomUUID();
+        UUID psicologoId = PSICOLOGO_ID;
         when(psicologoService.buscarPor(psicologoId)).thenReturn(Optional.empty());
 
-        mockMvc.perform(get("/psicologos/pagamentos/{id}", psicologoId))
+        mockMvc.perform(get("/psicologos/pagamentos/{id}", psicologoId).with(logado()))
                 .andExpect(status().isNotFound());
 
         verify(pagamentoService, never()).recuperarPorPsicologo(any());

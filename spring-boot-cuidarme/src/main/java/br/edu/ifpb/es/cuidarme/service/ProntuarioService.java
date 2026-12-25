@@ -29,6 +29,15 @@ public class ProntuarioService {
         return repository.findAll();
     }
 
+    public List<Prontuario> recuperarPorPsicologo(UUID psicologoId) {
+        return repository.findByPsicologo(psicologoId);
+    }
+
+    public Page<Prontuario> buscarPorPsicologo(UUID psicologoId, ProntuarioBuscarDTO dto) {
+        PageRequest pageRequest = PageRequest.of(dto.getNumeroPagina(), dto.getTamanhoPagina());
+        return repository.findByPsicologo(psicologoId, pageRequest);
+    }
+
     public Optional<Prontuario> buscarPor(UUID lookupId) {
         Prontuario objExemplo = Prontuario.builder()
                 .lookupId(lookupId)
