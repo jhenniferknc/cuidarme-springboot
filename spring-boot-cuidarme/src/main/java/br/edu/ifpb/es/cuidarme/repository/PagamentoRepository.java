@@ -1,5 +1,6 @@
 package br.edu.ifpb.es.cuidarme.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +18,9 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
 
     @Query("SELECT p FROM Pagamento p WHERE p.lookupId = :lookupId")
     Optional<Pagamento> findByLookupId(@Param("lookupId") UUID lookupId);
+
+    @Query("SELECT p FROM Pagamento p WHERE p.paciente.psicologo.lookupId = :psicologoId")
+    List<Pagamento> findByPsicologo(@Param("psicologoId") UUID psicologoId);
 
     @Query("""
     SELECT p FROM Pagamento p

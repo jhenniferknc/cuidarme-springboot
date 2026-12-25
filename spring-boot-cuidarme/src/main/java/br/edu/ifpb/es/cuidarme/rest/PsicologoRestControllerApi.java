@@ -7,6 +7,7 @@ import br.edu.ifpb.es.cuidarme.exception.SistemaException;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteSalvarRequestDTO;
+import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoSalvarRequestDTO;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -106,6 +107,24 @@ public interface PsicologoRestControllerApi {
                     schema = @Schema(implementation = ProblemDetail.class))),
     })
     ResponseEntity<List<AtendimentoResponseDTO>> listarAtendimentosPorPsicologo(@PathVariable UUID psicologoId) throws SistemaException;
+
+    @Operation(summary = "Retornar todos os pagamentos de um determinado psicólogo.",
+               description = "Retorna os pagamentos dos pacientes vinculados a um determinado psicólogo.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200",
+                    description = "Operação realizada com sucesso. Retorna uma lista de pagamentos.",
+                    content = @Content(mediaType = "application/json",
+                    array = @ArraySchema(schema = @Schema(implementation = PagamentoResponseDTO.class)))),
+            @ApiResponse(responseCode = "404",
+                    description = "Psicólogo não encontrado com o ID fornecido.",
+                    content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "500",
+                    description = "Erro inesperado no servidor.",
+                    content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = ProblemDetail.class))),
+    })
+    ResponseEntity<List<PagamentoResponseDTO>> listarPagamentosPorPsicologo(@PathVariable UUID psicologoId) throws SistemaException;
 
     @Operation(summary = "Atualizar dados de um psicólogo existente.",
                description = "Atualiza dados de um psicólogo existente com base no seu lookupId.")

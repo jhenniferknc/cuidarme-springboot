@@ -4,15 +4,19 @@ import br.edu.ifpb.es.cuidarme.exception.ConflitoException;
 import br.edu.ifpb.es.cuidarme.exception.NaoAutorizadoException;
 import br.edu.ifpb.es.cuidarme.mapper.AtendimentoMapper;
 import br.edu.ifpb.es.cuidarme.mapper.PacienteMapper;
+import br.edu.ifpb.es.cuidarme.mapper.PagamentoMapper;
 import br.edu.ifpb.es.cuidarme.mapper.PsicologoMapper;
 import br.edu.ifpb.es.cuidarme.model.Paciente;
+import br.edu.ifpb.es.cuidarme.model.Pagamento;
 import br.edu.ifpb.es.cuidarme.model.Psicologo;
 import br.edu.ifpb.es.cuidarme.rest.PsicologoRestController;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteSalvarRequestDTO;
+import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoLoginRequestDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoSalvarRequestDTO;
 import br.edu.ifpb.es.cuidarme.service.PacienteService;
+import br.edu.ifpb.es.cuidarme.service.PagamentoService;
 import br.edu.ifpb.es.cuidarme.service.PsicologoService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -23,12 +27,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -54,6 +60,12 @@ class PsicologoRestControllerTest {
 
     @MockitoBean
     private AtendimentoMapper atendimentoMapper;
+
+    @MockitoBean
+    private PagamentoService pagamentoService;
+
+    @MockitoBean
+    private PagamentoMapper pagamentoMapper;
 
     private Psicologo psicologoSalvo() {
         Psicologo p = new Psicologo();
@@ -250,6 +262,37 @@ class PsicologoRestControllerTest {
                         .content(CORPO_PACIENTE.formatted(pacienteId)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Já existe um paciente cadastrado com este CPF."));
+    }
+
+    @Test
+    void listarPagamentosDeveTrazerSoOsDoPsicologo() throws Exception {
+        Psicologo psicologo = psicologoSalvo();
+        Pagamento pagamento = new Pagamento();
+        PagamentoResponseDTO dto = new PagamentoResponseDTO();
+        dto.setLookupId(UUID.randomUUID());
+
+        when(psicologoService.buscarPor(psicologo.getLookupId())).thenReturn(Optional.of(psicologo));
+        when(pagamentoService.recuperarPorPsicologo(psicologo.getLookupId())).thenReturn(List.of(pagamento));
+        when(pagamentoMapper.from(pagamento)).thenReturn(dto);
+
+        mockMvc.perform(get("/psicologos/pagamentos/{id}", psicologo.getLookupId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].lookupId").value(dto.getLookupId().toString()));
+
+        verify(pagamentoService).recuperarPorPsicologo(psicologo.getLookupId());
+        verify(pagamentoService, never()).recuperarTodos();
+    }
+
+    @Test
+    void listarPagamentosDePsicologoInexistenteDeveRetornar404() throws Exception {
+        UUID psicologoId = UUID.randomUUID();
+        when(psicologoService.buscarPor(psicologoId)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/psicologos/pagamentos/{id}", psicologoId))
+                .andExpect(status().isNotFound());
+
+        verify(pagamentoService, never()).recuperarPorPsicologo(any());
     }
 
 }

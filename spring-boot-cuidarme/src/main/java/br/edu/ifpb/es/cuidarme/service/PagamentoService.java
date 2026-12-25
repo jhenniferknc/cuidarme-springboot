@@ -29,6 +29,10 @@ public class PagamentoService {
         return repository.findAll();
     }
 
+    public List<Pagamento> recuperarPorPsicologo(UUID psicologoId) {
+        return repository.findByPsicologo(psicologoId);
+    }
+
     public Optional<Pagamento> buscarPor(UUID lookupId) {
         Pagamento objExemplo = Pagamento.builder()
                 .lookupId(lookupId)

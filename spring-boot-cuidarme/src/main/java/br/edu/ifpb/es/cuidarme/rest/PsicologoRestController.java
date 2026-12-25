@@ -9,17 +9,21 @@ import br.edu.ifpb.es.cuidarme.exception.NaoEncontradoException;
 import br.edu.ifpb.es.cuidarme.exception.SistemaException;
 import br.edu.ifpb.es.cuidarme.mapper.AtendimentoMapper;
 import br.edu.ifpb.es.cuidarme.mapper.PacienteMapper;
+import br.edu.ifpb.es.cuidarme.mapper.PagamentoMapper;
 import br.edu.ifpb.es.cuidarme.mapper.PsicologoMapper;
 import br.edu.ifpb.es.cuidarme.model.Atendimento;
 import br.edu.ifpb.es.cuidarme.model.Paciente;
+import br.edu.ifpb.es.cuidarme.model.Pagamento;
 import br.edu.ifpb.es.cuidarme.model.Psicologo;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Paciente.PacienteSalvarRequestDTO;
+import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoLoginRequestDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Psicologo.PsicologoSalvarRequestDTO;
 import br.edu.ifpb.es.cuidarme.service.PacienteService;
+import br.edu.ifpb.es.cuidarme.service.PagamentoService;
 import br.edu.ifpb.es.cuidarme.service.PsicologoService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -53,6 +57,12 @@ public class PsicologoRestController implements PsicologoRestControllerApi {
 
     @Autowired
     private AtendimentoMapper atendimentoMapper;
+
+    @Autowired
+    private PagamentoService pagamentoService;
+
+    @Autowired
+    private PagamentoMapper pagamentoMapper;
 
     @Override
     @PostMapping("/cadastrar")
@@ -115,6 +125,18 @@ public class PsicologoRestController implements PsicologoRestControllerApi {
         List<Atendimento> atendimentos = psicologo.getAtendimentos();
         List<AtendimentoResponseDTO> resultado = atendimentos.stream()
                 .map(atendimentoMapper::from)
+                .toList();
+
+        return new ResponseEntity<>(resultado, HttpStatus.OK);
+    }
+
+    @Override
+    @GetMapping("/pagamentos/{psicologoId}")
+    public ResponseEntity<List<PagamentoResponseDTO>> listarPagamentosPorPsicologo(@PathVariable UUID psicologoId) throws SistemaException {
+        validarExiste(psicologoId);
+        List<Pagamento> pagamentos = pagamentoService.recuperarPorPsicologo(psicologoId);
+        List<PagamentoResponseDTO> resultado = pagamentos.stream()
+                .map(pagamentoMapper::from)
                 .toList();
 
         return new ResponseEntity<>(resultado, HttpStatus.OK);

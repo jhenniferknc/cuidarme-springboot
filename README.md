@@ -63,6 +63,7 @@ Todos começam com `/cuidarme/api`.
 | POST | `/psicologos/login` | Login (401 se e-mail ou senha estiverem errados) |
 | GET | `/psicologos/pacientes/{psicologoId}` | Pacientes do psicólogo |
 | GET | `/psicologos/atendimentos/{psicologoId}` | Atendimentos do psicólogo |
+| GET | `/psicologos/pagamentos/{psicologoId}` | Pagamentos dos pacientes do psicólogo |
 | POST | `/psicologos/cadastrar-pacientes/{psicologoId}` | Cadastra paciente |
 | PATCH | `/pacientes/atualizar/{pacienteId}` | Atualiza paciente |
 | DELETE | `/pacientes/remover/{pacienteId}` | Remove paciente (e os atendimentos dele) |
