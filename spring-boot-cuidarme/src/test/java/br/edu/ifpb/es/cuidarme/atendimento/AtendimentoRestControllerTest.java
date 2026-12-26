@@ -504,6 +504,17 @@ public class AtendimentoRestControllerTest {
     }
 
     @Test
+    void valorComCentavosDeveSerRecusadoEmVezDeCortado() throws Exception {
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", UUID.randomUUID()).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valor\": 150.5, \"metodo\": \"PIX\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.valor").value("O campo valor deve ser um número inteiro."));
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
     void dataMalFormatadaDeveDizerOFormato() throws Exception {
         mockMvc.perform(patch("/atendimentos/remarcar/{id}", UUID.randomUUID()).with(logado())
                         .contentType(MediaType.APPLICATION_JSON)
