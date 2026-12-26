@@ -482,4 +482,46 @@ public class AtendimentoRestControllerTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void metodoDePagamentoDesconhecidoDeveDizerAsOpcoes() throws Exception {
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", UUID.randomUUID()).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valor\": 150, \"metodo\": \"BOLETO\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Valor inválido no campo metodo. Use um destes: PIX, ESPECIE, CARTAO."))
+                .andExpect(jsonPath("$.erros.metodo").value("Valor inválido no campo metodo. Use um destes: PIX, ESPECIE, CARTAO."));
+
+        verifyNoInteractions(pagamentoService);
+    }
+
+    @Test
+    void valorQueNaoENumeroDeveRetornar400() throws Exception {
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", UUID.randomUUID()).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valor\": \"cento e cinquenta\", \"metodo\": \"PIX\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.valor").value("O campo valor deve ser um número inteiro."));
+    }
+
+    @Test
+    void dataMalFormatadaDeveDizerOFormato() throws Exception {
+        mockMvc.perform(patch("/atendimentos/remarcar/{id}", UUID.randomUUID()).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\": \"03/12/2026 09:30\", \"localidade\": \"Online\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.data").value("Data inválida no campo data. Use o formato 2026-12-01T14:00:00."));
+
+        verifyNoInteractions(atendimentoService);
+    }
+
+    @Test
+    void corpoMalFormadoDeveRetornar400() throws Exception {
+        mockMvc.perform(patch("/atendimentos/remarcar/{id}", UUID.randomUUID()).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"data\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("O corpo da requisição está vazio ou mal formado."))
+                .andExpect(jsonPath("$.erros").doesNotExist());
+    }
+
 }

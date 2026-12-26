@@ -4,8 +4,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.net.URI;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import br.edu.ifpb.es.cuidarme.exception.AcessoNegadoException;
 import br.edu.ifpb.es.cuidarme.exception.ConflitoException;
@@ -23,6 +26,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 
 import br.edu.ifpb.es.cuidarme.exception.EstadoInvalidoException;
 
@@ -84,6 +90,45 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(handleMethodArgumentNotValidException(ex));
 	}
 	
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(
+			HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+
+		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemaDeLeitura(ex));
+	}
+
+	private ProblemDetail problemaDeLeitura(HttpMessageNotReadableException ex) {
+		if (ex.getCause() instanceof MismatchedInputException entrada && !entrada.getPath().isEmpty()) {
+			String campo = entrada.getPath().stream()
+					.map(referencia -> referencia.getFieldName() != null ? referencia.getFieldName() : String.valueOf(referencia.getIndex()))
+					.collect(Collectors.joining("."));
+			String mensagem = mensagemDeCampoInvalido(campo, entrada.getTargetType());
+			ProblemDetail problemDetail = buildProblemDetail(mensagem, HttpStatus.BAD_REQUEST, ErrorType.ERRO_DE_VALIDAÇÃO);
+			problemDetail.setProperty("erros", Map.of(campo, mensagem));
+			return problemDetail;
+		}
+		return buildProblemDetail("O corpo da requisição está vazio ou mal formado.", HttpStatus.BAD_REQUEST, ErrorType.REQUISICAO_INVALIDA);
+	}
+
+	private String mensagemDeCampoInvalido(String campo, Class<?> tipo) {
+		if (tipo != null && tipo.isEnum()) {
+			String opcoes = Arrays.stream(tipo.getEnumConstants())
+					.map(Object::toString)
+					.collect(Collectors.joining(", "));
+			return "Valor inválido no campo " + campo + ". Use um destes: " + opcoes + ".";
+		}
+		if (tipo == LocalDateTime.class) {
+			return "Data inválida no campo " + campo + ". Use o formato 2026-12-01T14:00:00.";
+		}
+		if (tipo == LocalDate.class) {
+			return "Data inválida no campo " + campo + ". Use o formato 2026-12-01.";
+		}
+		if (tipo == Integer.class || tipo == int.class || tipo == Long.class || tipo == long.class) {
+			return "O campo " + campo + " deve ser um número inteiro.";
+		}
+		return "Valor inválido no campo " + campo + ".";
+	}
+
 	private ProblemDetail handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
 	    Map<String, String> errors = new HashMap<>();
 	    ex.getBindingResult().getAllErrors().forEach((error) -> {
