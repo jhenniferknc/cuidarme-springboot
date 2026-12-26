@@ -54,6 +54,13 @@ public class ProntuarioService {
 
     @Transactional
     public void remover(Prontuario obj) {
+        UUID id = obj.getLookupId();
+        if (obj.getPsicologo() != null) {
+            obj.getPsicologo().getProntuarios().removeIf(pr -> id.equals(pr.getLookupId()));
+        }
+        if (obj.getPaciente() != null) {
+            obj.getPaciente().getProntuarios().removeIf(pr -> id.equals(pr.getLookupId()));
+        }
         repository.delete(obj);
     }
 
