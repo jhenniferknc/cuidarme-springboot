@@ -14,7 +14,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
+public interface PagamentoRepository extends JpaRepository<Pagamento, UUID> {
 
     @Query("SELECT p FROM Pagamento p WHERE p.lookupId = :lookupId")
     Optional<Pagamento> findByLookupId(@Param("lookupId") UUID lookupId);

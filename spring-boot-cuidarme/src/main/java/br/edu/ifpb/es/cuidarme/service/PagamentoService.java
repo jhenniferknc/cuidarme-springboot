@@ -8,7 +8,6 @@ import br.edu.ifpb.es.cuidarme.model.Pagamento;
 import br.edu.ifpb.es.cuidarme.repository.PagamentoRepository;
 import br.edu.ifpb.es.cuidarme.rest.dto.Pagamento.PagamentoBuscarDTO;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Example;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -38,12 +37,7 @@ public class PagamentoService {
     }
 
     public Optional<Pagamento> buscarPor(UUID lookupId) {
-        Pagamento objExemplo = Pagamento.builder()
-                .lookupId(lookupId)
-                .build();
-        Example<Pagamento> exemplo = Example.of(objExemplo);
-
-        return repository.findOne(exemplo);
+        return repository.findById(lookupId);
     }
 
     @Transactional

@@ -8,7 +8,6 @@ import br.edu.ifpb.es.cuidarme.model.Prontuario;
 import br.edu.ifpb.es.cuidarme.repository.ProntuarioRepository;
 import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioBuscarDTO;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Example;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -39,12 +38,7 @@ public class ProntuarioService {
     }
 
     public Optional<Prontuario> buscarPor(UUID lookupId) {
-        Prontuario objExemplo = Prontuario.builder()
-                .lookupId(lookupId)
-                .build();
-        Example<Prontuario> exemplo = Example.of(objExemplo);
-
-        return repository.findOne(exemplo);
+        return repository.findById(lookupId);
     }
 
     @Transactional

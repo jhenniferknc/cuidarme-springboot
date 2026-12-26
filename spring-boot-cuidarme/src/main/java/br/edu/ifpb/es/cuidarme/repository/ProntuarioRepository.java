@@ -14,7 +14,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface ProntuarioRepository extends JpaRepository<Prontuario, Long> {
+public interface ProntuarioRepository extends JpaRepository<Prontuario, UUID> {
 
     @Query("SELECT p FROM Prontuario p WHERE p.lookupId = :lookupId")
     Optional<Prontuario> findByLookupId(@Param("lookupId") UUID lookupId);
