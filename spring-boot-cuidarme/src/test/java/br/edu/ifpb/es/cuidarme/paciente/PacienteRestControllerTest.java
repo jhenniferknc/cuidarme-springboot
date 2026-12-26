@@ -15,6 +15,9 @@ import br.edu.ifpb.es.cuidarme.mapper.ProntuarioMapper;
 import br.edu.ifpb.es.cuidarme.model.Atendimento;
 import br.edu.ifpb.es.cuidarme.model.Endereco;
 import br.edu.ifpb.es.cuidarme.model.Paciente;
+import br.edu.ifpb.es.cuidarme.model.Prontuario;
+import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioResponseDTO;
+import br.edu.ifpb.es.cuidarme.rest.dto.Prontuario.ProntuarioSalvarRequestDTO;
 import br.edu.ifpb.es.cuidarme.model.Psicologo;
 import br.edu.ifpb.es.cuidarme.rest.PacienteRestController;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoResponseDTO;
@@ -331,6 +334,34 @@ class PacienteRestControllerTest {
                 .andExpect(status().isConflict());
 
         verify(atendimentoService, never()).criar(any());
+    }
+
+    @Test
+    void cadastrarProntuarioDeveGuardarOPsicologoDoPacienteERetornar201() throws Exception {
+        UUID pacienteId = UUID.randomUUID();
+        Paciente paciente = pacienteExistente(pacienteId);
+        Prontuario mapeado = new Prontuario();
+        ProntuarioResponseDTO resposta = new ProntuarioResponseDTO();
+        resposta.setDescricao("Primeira sessão");
+
+        when(pacienteService.buscarPor(pacienteId)).thenReturn(Optional.of(paciente));
+        when(prontuarioMapper.from(any(ProntuarioSalvarRequestDTO.class))).thenReturn(mapeado);
+        when(prontuarioService.criar(mapeado)).thenReturn(mapeado);
+        when(prontuarioMapper.from(mapeado)).thenReturn(resposta);
+
+        mockMvc.perform(post("/pacientes/cadastrar-prontuarios/{id}", pacienteId).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"descricao": "Primeira sessão", "dataRegistro": "2026-12-01T14:00:00",
+                                 "paciente": {"lookupId": "%s"}}
+                                """.formatted(pacienteId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.descricao").value("Primeira sessão"));
+
+        verify(prontuarioService).criar(argThat(prontuario ->
+                prontuario.getPaciente() == paciente
+                        && prontuario.getPsicologo() != null
+                        && PSICOLOGO_ID.equals(prontuario.getPsicologo().getLookupId())));
     }
 
 }

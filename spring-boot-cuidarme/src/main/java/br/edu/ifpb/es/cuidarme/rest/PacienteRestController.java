@@ -166,10 +166,11 @@ public class PacienteRestController implements PacienteRestControllerApi {
         Paciente paciente = validarExiste(pacienteId);
         Prontuario novoProntuario = prontuarioMapper.from(dto);
         novoProntuario.setPaciente(paciente);
+        novoProntuario.setPsicologo(paciente.getPsicologo());
         Prontuario prontuarioCriado = prontuarioService.criar(novoProntuario);
         ProntuarioResponseDTO resultado = prontuarioMapper.from(prontuarioCriado);
 
-        return new ResponseEntity<>(resultado, HttpStatus.OK);
+        return new ResponseEntity<>(resultado, HttpStatus.CREATED);
     }
 
     private Paciente validarExiste(UUID lookupId) throws SistemaException {
