@@ -8,6 +8,8 @@ import br.edu.ifpb.es.cuidarme.service.PacienteService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+
 @Component
 public class PagamentoMapper {
 
@@ -16,10 +18,10 @@ public class PagamentoMapper {
 
     public Pagamento from(PagamentoSalvarRequestDTO from) {
         Pagamento pagamento = new Pagamento();
-        pagamento.setData(from.getData());
+        pagamento.setData(from.getData() != null ? from.getData() : LocalDateTime.now());
         pagamento.setValor(from.getValor());
         pagamento.setMetodo(from.getMetodo());
-        pagamento.setStatusPagamento(StatusPagamento.valueOf(from.getStatus()));
+        pagamento.setStatusPagamento(from.getStatus() != null ? StatusPagamento.valueOf(from.getStatus()) : StatusPagamento.PAGO);
         return pagamento;
     }
 
@@ -30,6 +32,14 @@ public class PagamentoMapper {
         pagamentoResponseDTO.setValor(from.getValor());
         pagamentoResponseDTO.setMetodo(from.getMetodo());
         pagamentoResponseDTO.setStatus(from.getStatusPagamento());
+        if (from.getPaciente() != null) {
+            pagamentoResponseDTO.setPacienteId(from.getPaciente().getLookupId());
+            pagamentoResponseDTO.setPacienteNome(from.getPaciente().getNome());
+        }
+        if (from.getAtendimento() != null) {
+            pagamentoResponseDTO.setAtendimentoId(from.getAtendimento().getLookupId());
+            pagamentoResponseDTO.setAtendimentoData(from.getAtendimento().getData());
+        }
         return pagamentoResponseDTO;
     }
 

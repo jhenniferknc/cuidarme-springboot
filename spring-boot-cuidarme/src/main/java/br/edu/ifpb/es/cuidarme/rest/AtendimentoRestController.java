@@ -5,14 +5,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import br.edu.ifpb.es.cuidarme.exception.ConflitoException;
 import br.edu.ifpb.es.cuidarme.exception.NaoEncontradoException;
 import br.edu.ifpb.es.cuidarme.exception.SistemaException;
 import br.edu.ifpb.es.cuidarme.mapper.AtendimentoMapper;
 import br.edu.ifpb.es.cuidarme.mapper.PagamentoMapper;
 import br.edu.ifpb.es.cuidarme.model.Atendimento;
 import br.edu.ifpb.es.cuidarme.model.Pagamento;
-import br.edu.ifpb.es.cuidarme.model.StatusAtendimento;
-import br.edu.ifpb.es.cuidarme.model.StatusPagamento;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoRemarcarDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoResponseDTO;
 import br.edu.ifpb.es.cuidarme.rest.dto.Atendimento.AtendimentoSalvarRequestDTO;
@@ -51,18 +50,18 @@ public class AtendimentoRestController implements AtendimentoRestControllerApi {
     @PostMapping("/cadastrar-pagamento/{atendimentoId}")
     public ResponseEntity<PagamentoResponseDTO> adicionarPagamento(@PathVariable UUID atendimentoId, @RequestBody @Valid PagamentoSalvarRequestDTO dto) throws SistemaException {
         Atendimento atendimento = validarExiste(atendimentoId);
+        if (pagamentoService.existePagamentoDoAtendimento(atendimentoId)) {
+            throw new ConflitoException("Esta consulta já tem um pagamento registrado.");
+        }
         Pagamento novoPagamento = pagamentoMapper.from(dto);
         novoPagamento.setAtendimento(atendimento);
         novoPagamento.setPaciente(atendimento.getPaciente());
-        novoPagamento.setStatusPagamento(StatusPagamento.PAGO);
 
         if (novoPagamento.getData() == null) {
             novoPagamento.setData(LocalDateTime.now());
         }
 
         Pagamento pagamentoCriado = pagamentoService.criar(novoPagamento);
-        atendimento.setStatus(StatusAtendimento.AGENDADO);
-        atendimentoService.atualizar(atendimento);
         PagamentoResponseDTO resultado = pagamentoMapper.from(pagamentoCriado);
 
         return new ResponseEntity<>(resultado, HttpStatus.CREATED);

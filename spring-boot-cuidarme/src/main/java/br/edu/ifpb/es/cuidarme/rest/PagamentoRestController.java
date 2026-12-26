@@ -67,10 +67,14 @@ public class PagamentoRestController implements PagamentoRestControllerApi {
     @PatchMapping("/atualizar/{pagamentoId}")
     public ResponseEntity<PagamentoResponseDTO> atualizar(@PathVariable UUID pagamentoId, @RequestBody @Valid PagamentoSalvarRequestDTO dto) throws SistemaException {
         Pagamento objExistente = validarExiste(pagamentoId);
-        objExistente.setData(dto.getData());
+        if (dto.getData() != null) {
+            objExistente.setData(dto.getData());
+        }
         objExistente.setValor(dto.getValor());
         objExistente.setMetodo(dto.getMetodo());
-        objExistente.setStatusPagamento(StatusPagamento.valueOf(dto.getStatus()));
+        if (dto.getStatus() != null) {
+            objExistente.setStatusPagamento(StatusPagamento.valueOf(dto.getStatus()));
+        }
         Pagamento objAtualizado = pagamentoService.atualizar(objExistente);
         PagamentoResponseDTO resultado = pagamentoMapper.from(objAtualizado);
 

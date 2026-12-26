@@ -29,6 +29,10 @@ public class PagamentoService {
         return repository.findAll();
     }
 
+    public boolean existePagamentoDoAtendimento(UUID atendimentoId) {
+        return repository.existePorAtendimento(atendimentoId);
+    }
+
     public List<Pagamento> recuperarPorPsicologo(UUID psicologoId) {
         return repository.findByPsicologo(psicologoId);
     }

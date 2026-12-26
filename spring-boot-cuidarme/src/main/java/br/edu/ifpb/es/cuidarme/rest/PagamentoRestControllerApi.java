@@ -56,7 +56,7 @@ public interface PagamentoRestControllerApi {
                                                         UUID lookupId) throws SistemaException;
 
     @Operation(summary = "Atualizar dados de um pagamento existente.",
-            description = "Atualiza dados de um pagamento existente com base no seu lookupId.")
+            description = "Atualiza valor e método do pagamento. Data e status só mudam se vierem no corpo.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200",
                     description = "Operação realizada com sucesso.",

@@ -19,6 +19,9 @@ public interface PagamentoRepository extends JpaRepository<Pagamento, Long> {
     @Query("SELECT p FROM Pagamento p WHERE p.lookupId = :lookupId")
     Optional<Pagamento> findByLookupId(@Param("lookupId") UUID lookupId);
 
+    @Query("SELECT COUNT(p) > 0 FROM Pagamento p WHERE p.atendimento.lookupId = :atendimentoId")
+    boolean existePorAtendimento(@Param("atendimentoId") UUID atendimentoId);
+
     @Query("SELECT p FROM Pagamento p WHERE p.paciente.psicologo.lookupId = :psicologoId")
     List<Pagamento> findByPsicologo(@Param("psicologoId") UUID psicologoId);
 

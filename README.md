@@ -88,6 +88,8 @@ Todos começam com `/cuidarme/api`.
 | POST | `/pacientes/cadastrar-atendimentos/{pacienteId}` | Cadastra atendimento |
 | PATCH | `/atendimentos/remarcar/{atendimentoId}` | Remarca (nova data e local) |
 | PATCH | `/atendimentos/cancelar/{atendimentoId}` | Cancela |
+| POST | `/atendimentos/cadastrar-pagamento/{atendimentoId}` | Registra o pagamento da consulta (um por consulta; 409 se já existir). `status` e `data` são opcionais: sem eles, fica PAGO com a data de agora. Não muda o status da consulta |
+| PATCH | `/pagamentos/atualizar/{pagamentoId}` | Atualiza valor e método; data e status só mudam se vierem no corpo |
 
 A lista completa com exemplos está no Swagger.
 

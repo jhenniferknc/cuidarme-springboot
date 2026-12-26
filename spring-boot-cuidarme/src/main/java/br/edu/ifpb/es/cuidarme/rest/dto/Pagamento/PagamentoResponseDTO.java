@@ -15,5 +15,9 @@ public class PagamentoResponseDTO {
     private LocalDateTime data;
     private Metodo metodo;
     private StatusPagamento status;
+    private UUID pacienteId;
+    private String pacienteNome;
+    private UUID atendimentoId;
+    private LocalDateTime atendimentoData;
 
 }

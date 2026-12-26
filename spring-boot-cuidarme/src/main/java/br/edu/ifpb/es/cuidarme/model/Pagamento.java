@@ -59,8 +59,12 @@ public class Pagamento {
 
     @PrePersist
     public void prePersist() {
-        this.lookupId = UUID.randomUUID();
-        this.data = LocalDateTime.now();
+        if (this.lookupId == null) {
+            this.lookupId = UUID.randomUUID();
+        }
+        if (this.data == null) {
+            this.data = LocalDateTime.now();
+        }
     }
 
     @Override

@@ -76,15 +76,16 @@ public class AtendimentoRestControllerTest {
         requestDTO.setValor(150);
         requestDTO.setData(LocalDateTime.now());
         requestDTO.setMetodo(Metodo.PIX);
-        requestDTO.setStatus("PAGO");
+        requestDTO.setStatus("PENDENTE");
 
         Pagamento pagamentoMapeado = new Pagamento();
+        pagamentoMapeado.setStatusPagamento(StatusPagamento.PENDENTE);
         Pagamento pagamentoSalvo = new Pagamento();
         pagamentoSalvo.setLookupId(UUID.randomUUID());
 
         PagamentoResponseDTO responseDTO = new PagamentoResponseDTO();
         responseDTO.setLookupId(pagamentoSalvo.getLookupId());
-        responseDTO.setStatus(StatusPagamento.PAGO);
+        responseDTO.setStatus(StatusPagamento.PENDENTE);
 
         when(atendimentoService.buscarPor(atendimentoId))
                 .thenReturn(Optional.of(atendimento));
@@ -102,15 +103,50 @@ public class AtendimentoRestControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(requestDTO)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("PAGO"));
+                .andExpect(jsonPath("$.status").value("PENDENTE"));
 
-        verify(atendimento).setStatus(StatusAtendimento.AGENDADO);
-        verify(atendimentoService).atualizar(atendimento);
+        verify(atendimento, never()).setStatus(any());
+        verify(atendimentoService, never()).atualizar(any());
         verify(pagamentoService).criar(argThat(pagamento ->
                 pagamento.getAtendimento() == atendimento &&
                         pagamento.getPaciente() == paciente &&
-                        pagamento.getStatusPagamento() == StatusPagamento.PAGO
+                        pagamento.getStatusPagamento() == StatusPagamento.PENDENTE
         ));
+    }
+
+    @Test
+    void segundoPagamentoDaMesmaConsultaDeveRetornar409() throws Exception {
+        UUID atendimentoId = UUID.randomUUID();
+        Atendimento atendimento = new Atendimento();
+        atendimento.setPaciente(pacienteDoLogado());
+        when(atendimentoService.buscarPor(atendimentoId)).thenReturn(Optional.of(atendimento));
+        when(pagamentoService.existePagamentoDoAtendimento(atendimentoId)).thenReturn(true);
+
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", atendimentoId).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valor\": 150, \"metodo\": \"PIX\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Esta consulta já tem um pagamento registrado."));
+
+        verify(pagamentoService, never()).criar(any());
+    }
+
+    @Test
+    void pagamentoSemValorOuComStatusInvalidoDeveRetornar400() throws Exception {
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", UUID.randomUUID()).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valor\": 0, \"metodo\": \"PIX\", \"status\": \"PAGA\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.valor").value("O valor deve ser maior que zero."))
+                .andExpect(jsonPath("$.erros.status").value("O status deve ser PAGO, PENDENTE ou CANCELADO."));
+
+        mockMvc.perform(post("/atendimentos/cadastrar-pagamento/{atendimentoId}", UUID.randomUUID()).with(logado())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"metodo\": \"PIX\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.valor").value("Informe o valor."));
+
+        verifyNoInteractions(pagamentoService);
     }
 
     @Test

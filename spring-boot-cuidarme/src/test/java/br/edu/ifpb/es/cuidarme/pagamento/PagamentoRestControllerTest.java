@@ -177,6 +177,29 @@ public class PagamentoRestControllerTest {
     }
 
     @Test
+    void atualizarSemDataNemStatusMantemOsAtuais() throws Exception {
+
+        UUID id = UUID.randomUUID();
+        Pagamento pagamentoExistente = mock(Pagamento.class);
+        when(pagamentoExistente.getPaciente()).thenReturn(pacienteDoLogado());
+        when(pagamentoService.buscarPor(id)).thenReturn(Optional.of(pagamentoExistente));
+        when(pagamentoService.atualizar(pagamentoExistente)).thenReturn(pagamentoExistente);
+        when(pagamentoMapper.from(pagamentoExistente)).thenReturn(new PagamentoResponseDTO());
+
+        mockMvc.perform(
+                        patch("/pagamentos/atualizar/{pagamentoId}", id).with(logado())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"valor\": 180, \"metodo\": \"ESPECIE\"}")
+                )
+                .andExpect(status().isOk());
+
+        verify(pagamentoExistente).setValor(180);
+        verify(pagamentoExistente).setMetodo(Metodo.ESPECIE);
+        verify(pagamentoExistente, never()).setData(any());
+        verify(pagamentoExistente, never()).setStatusPagamento(any());
+    }
+
+    @Test
     void deveLancarExcecaoAoAtualizarPagamentoInexistente() throws Exception {
 
         UUID id = UUID.randomUUID();

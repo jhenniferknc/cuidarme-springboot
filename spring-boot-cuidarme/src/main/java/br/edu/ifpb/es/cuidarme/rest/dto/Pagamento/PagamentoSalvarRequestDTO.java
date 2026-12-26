@@ -1,23 +1,23 @@
 package br.edu.ifpb.es.cuidarme.rest.dto.Pagamento;
 
 import br.edu.ifpb.es.cuidarme.model.Metodo;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
 import lombok.Data;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Data
 public class PagamentoSalvarRequestDTO {
 
-    @NotNull
-    private int valor;
-    @NotNull
+    @NotNull(message = "Informe o valor.")
+    @Positive(message = "O valor deve ser maior que zero.")
+    private Integer valor;
     private LocalDateTime data;
-    @NotNull
+    @NotNull(message = "Informe o método de pagamento.")
     private Metodo metodo;
-    @NotBlank
+    @Pattern(regexp = "PAGO|PENDENTE|CANCELADO", message = "O status deve ser PAGO, PENDENTE ou CANCELADO.")
     private String status;
 
 }

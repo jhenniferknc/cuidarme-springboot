@@ -82,7 +82,9 @@ public interface AtendimentoRestControllerApi {
                                                      AtendimentoSalvarRequestDTO dto) throws SistemaException;
 
     @Operation(summary = "Cadastrar um novo pagamento para um atendimento específico.",
-               description = "Cria um novo registro de pagamento e o associa a um atendimento existente, utilizando o ID. Após o pagamento, o status do atendimento é atualizado.")
+               description = "Cria o pagamento de um atendimento existente. O status do pagamento vem no corpo (PAGO, PENDENTE ou CANCELADO; "
+                       + "se não vier, é PAGO) e a data também (se não vier, é a data de agora). O status do atendimento não muda. "
+                       + "Cada atendimento tem no máximo um pagamento.")
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "201",
@@ -91,6 +93,10 @@ public interface AtendimentoRestControllerApi {
                     schema = @Schema(implementation = PagamentoResponseDTO.class))),
             @ApiResponse(responseCode = "400",
                     description = "Dados inválidos fornecidos no corpo da requisição (ex: valor ausente).",
+                    content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "409",
+                    description = "O atendimento já tem um pagamento.",
                     content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = ProblemDetail.class))),
             @ApiResponse(responseCode = "404",
