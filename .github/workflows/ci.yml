@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: cuidarme
+          POSTGRES_USER: cuidarme
+          POSTGRES_PASSWORD: cuidarme
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/cuidarme
+      DB_USERNAME: cuidarme
+      DB_PASSWORD: cuidarme
+      MOSTRAR_SQL: false
+    defaults:
+      run:
+        working-directory: spring-boot-cuidarme
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+      - run: ./mvnw -B test

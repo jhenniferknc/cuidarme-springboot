@@ -1,5 +1,7 @@
 # Cuidar.me — API
 
+[![CI](https://github.com/jhenniferknc/cuidarme-springboot/actions/workflows/ci.yml/badge.svg)](https://github.com/jhenniferknc/cuidarme-springboot/actions/workflows/ci.yml)
+
 Backend do Cuidar.me, sistema de gestão para consultórios de psicologia: cadastro de psicólogos, pacientes, atendimentos, prontuários e pagamentos.
 
 ## Tecnologias
@@ -56,6 +58,8 @@ Para gerar um segredo: `openssl rand -base64 48`.
 ```
 
 Os testes de controller e de service usam mocks. Só o `TodoApplicationTests` conecta no banco, por isso o `.env` precisa existir.
+
+A cada push na `main` e a cada pull request, o GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda os testes com um PostgreSQL temporário, sem tocar no banco de verdade.
 
 ## Login e token
 
